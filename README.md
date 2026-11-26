@@ -1,6 +1,6 @@
 # Ultrawidify — aspect ratio fixer for youtube and netflix
 
-## Super TL;DR: I'm just looking for the install links, thanks
+## TL;DR: I'm just looking for the install links, thanks
 
 [Firefox](https://addons.mozilla.org/en/firefox/addon/ultrawidify/), [Chrome](https://chrome.google.com/webstore/detail/ultrawidify/dndehlekllfkaijdlokmmicgnlanfjbi), [Edge](https://microsoftedge.microsoft.com/addons/detail/ultrawidify/lmpgpgechmkkkehkihpiddbcbgibokbi). 
 
@@ -8,13 +8,13 @@ If there are versions that need testing, they'll appear in [releases](https://gi
 
 The [Bi-daily Beggathon](https://www.paypal.me/tamius), here on ~~~VCPR~~my github.
 
-## TL;DR
+## Bit more proper introduction
 
 If you own an ultrawide monitor, you have probably noticed that sometimes videos aren't encoded properly — they feature black bars on all four sides. This could happen because someone was incompetent (note: as far as youtube is concerned, improperly rendered videos might be due to youtube's implementation of certain new features). The extension kinda fixes that by doing this:
 
 ![Demo](img-demo/example-httyd2.png "Should these black bars be here? No [...] But an ultrawide user never forgets.")
 
-## Known issues
+### Known issues
 
 * Everything reported in [issues](https://github.com/tamius-han/ultrawidify/issues)
 
