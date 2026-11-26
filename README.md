@@ -6,7 +6,7 @@
 
 If there are versions that need testing, they'll appear in [releases](https://github.com/tamius-han/ultrawidify/releases) tab with `-dev` (super WIP), `-beta` (getting close) or `-rc` (feature-complete, but needs testing/bugfixes).
 
-The [Bi-daily Beggathon](https://www.paypal.me/tamius), here on ~~~VCPR~~my github.
+The [Bi-daily Beggathon](https://www.paypal.me/tamius), here on ~~VCPR~~my github.
 
 ## Bit more proper introduction
 
