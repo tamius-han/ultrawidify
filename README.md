@@ -4,7 +4,7 @@
 
 [Firefox](https://addons.mozilla.org/en/firefox/addon/ultrawidify/), [Chrome](https://chrome.google.com/webstore/detail/ultrawidify/dndehlekllfkaijdlokmmicgnlanfjbi), [Edge](https://microsoftedge.microsoft.com/addons/detail/ultrawidify/lmpgpgechmkkkehkihpiddbcbgibokbi). 
 
-There's also [nightly "builds"](https://stuff.lionsarch.tamius.net/ultrawidify/nightly/).
+If there are versions that need testing, they'll appear in [releases](https://github.com/tamius-han/ultrawidify/releases) tab with `-dev` (super WIP), `-beta` (getting close) or `-rc` (feature-complete, but needs testing/bugfixes). 
 
 ## TL;DR
 
