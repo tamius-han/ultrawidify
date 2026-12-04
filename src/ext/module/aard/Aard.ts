@@ -22,7 +22,7 @@ import { LetterboxOrientation } from './enums/letterbox-orientation.enum';
 import { AardUncertainReason } from './enums/aard-letterbox-uncertain-reason.enum';
 import { equalish } from '@src/common/utils/comparators';
 import { ArConfirmationStrategy } from '@src/common/enums/ArConfirmationStrategy.enum';
-import { AardMem, clearSubtitleScanPhaseBuffers, initAardMem } from '@src/ext/module/aard/interfaces/aard-mem.interface.ts';
+import { AardMem, clearImageCertaintyCache, clearSubtitleScanPhaseBuffers, initAardMem } from '@src/ext/module/aard/interfaces/aard-mem.interface.ts';
 import { AardSubtitlePhase } from '@src/ext/module/aard/enums/aard-subtitle-phase.enum';
 
 
@@ -1287,6 +1287,7 @@ export class Aard {
       ssrRegions.bottom.stability.intervalFrame = 0;
     }
 
+    clearImageCertaintyCache(this.mem);
     this.analyzeRegionIterative({
       imageData,
       lineWidth,
@@ -1297,6 +1298,7 @@ export class Aard {
       results: ssrRegions.top,
     });
 
+    clearImageCertaintyCache(this.mem);
     this.analyzeRegionIterative({
       imageData,
       lineWidth,
@@ -1420,7 +1422,7 @@ export class Aard {
     const arConf = this.settings.active.aard;
 
     // set up rows and columns to allow for pillarbox detection
-    let lineIncrement, pixelIncrement, lineSize, lineLength;
+    let lineIncrement, pixelIncrement, lineSize, lineLength, maxRow;
 
     // here, we need to have actual width and actual height, as the "just swap width and height"
     // hack doesn't work for swapping scan direction. Instead, we need canvas width and canvas
@@ -1433,11 +1435,13 @@ export class Aard {
       lineLength = ROW_SIZE / PIXEL_SIZE; // in pixels
       lineIncrement = scanSpacing;
       pixelIncrement = PIXEL_SIZE;
+      maxRow = h - 1;
     } else {
       lineSize = PIXEL_SIZE;
       lineLength = h;
       lineIncrement = scanSpacing;
       pixelIncrement = ROW_SIZE;
+      maxRow = w - 1;
     }
 
     const normalizedMargin = Math.floor(scanConf.scanMargin * lineLength); // in pixels
@@ -1466,11 +1470,14 @@ export class Aard {
     ];
 
     const certaintyThreshold = (scanSize / 4) * 0.42;
+    const susThreshold = certaintyThreshold * 0.25;
 
+    let susScans = 0;
     let imageCertaintyScore = 0;
     let sampleTotalBrightness = 0;
-
     let searchRow;
+    let finalRun = false;
+
     outerLoop:
     for (
       searchRow = startRow;
@@ -1863,16 +1870,16 @@ export class Aard {
            * we're looking at a subtitle, otherwise every compression artifact is gonna trigger
            * subtitle detection ... which is less than ideal.
            *
-           * If we have very few counts, it _better be dab smack in the middle_
+           * If we have very few counts, phases _better be dab smack in the middle_
            */
 
           const quarterScan = scanSize >> 4; // divide by 16, because scanSize is in RGBA subpixels, but phase lengths are in pixels
           const lowCountCriteria = (
-            (subtitlePhaseCount > 2 || subtitlePhaseCount > 4)
+            (subtitlePhaseCount > 2 || subtitleHalfPhaseCount > 4)
             && mem.darkPhases[0] > quarterScan
             && mem.darkPhases[darkPhaseCount - 1] > quarterScan
           );
-          const highCountCriteria = (subtitlePhaseCount > 4 || subtitlePhaseCount > 8);
+          const highCountCriteria = (subtitlePhaseCount > 4 || subtitleHalfPhaseCount > 8);
 
           if (lowCountCriteria || highCountCriteria) {
             // when we reach the minDetection threshold, we can set the firstSubtitle row
@@ -1921,10 +1928,12 @@ export class Aard {
        * We also allow for sporadic updates of the stability buffer if we want to have
        * "larger temporal spacing (tm)". In that case, verification runs on stale data,
        * but that's no biggie (except for the part where could just cache the scan results as well)
+       *
+       * We do not copy to stability buffer during verification runs (finalRun).
        */
       copyToStabilityBuffer:
       {
-        if (likelySubtitle && results.stability.intervalFrame === 0) {
+        if (!finalRun && likelySubtitle && results.stability.intervalFrame === 0) {
           const slotOffset = results.stability.scanSlot * results.stability.slotSize;
           const lineOffset = results.stability.lineSlot * results.stability.lineSize;
 
@@ -1952,6 +1961,9 @@ export class Aard {
         }
       }
 
+      // save image certainty score to cache
+      this.mem.imageCertaintyCache[searchRow] = imageCertaintyScore;
+
       /**
        * Test for presence of image.
        */
@@ -1968,7 +1980,19 @@ export class Aard {
 
           if (imageCertaintyScore > certaintyThreshold) {
             likelyImage = true;
+          } else {
+            // if two consecutive scans are NOT image, NOT subtitle, but above sus threshold,
+            // the entire scan can be considered unreliable.
+            if (imageCertaintyScore > susThreshold) {
+              susScans++;
+
+              if (susScans >= 2) {
+                results.uncertain = true;
+                break outerLoop;
+              }
+            }
           }
+
         }
       }
 
@@ -1977,15 +2001,63 @@ export class Aard {
       // If we do gradient detection on empty lines or subtitle lines, then it can
       // stop the search for "likely image" prematurely.
       if (likelyImage) {
+        if (finalRun) {
+          results.uncertain = true;
+          break outerLoop;
+        }
+
+        const parRow = searchRow + 2 * scanSpacing;
+
         if (scanSpacing > 0) {
           if (results.firstImage === -1 || searchRow < results.firstImage) {
             results.firstImage = searchRow;
+
+            // When doing the final scan, we check if we have image certainty score for the previous line.
+            // if not, we request another scan. If yes, we check whether firstSubtitle exists and if parRow
+            // has imageScore no more than 50% of the current line's imageCertaintyScore. If so, our detection
+            // is uncertain.
+            if (scanSpacing === 1 && parRow >= 0) {
+              if (this.mem.imageCertaintyCache[parRow] < 0) {
+                searchRow -= 3;
+                finalRun = true;
+                continue outerLoop;
+              } else {
+                if (results.firstSubtitle !== -1 && this.mem.imageCertaintyCache[parRow] <= 0.5 * imageCertaintyScore) {
+                  results.uncertain = true;
+                  break outerLoop;
+                }
+              }
+            }
           }
         } else {
           if (results.firstImage === -1 || searchRow > results.firstImage) {
             results.firstImage = searchRow;
+
+            if (scanSpacing === -1 && parRow <= maxRow) {
+              if (this.mem.imageCertaintyCache[parRow] < 0) {
+                searchRow += 3;
+                finalRun = true;
+                continue outerLoop;
+              } else {
+                if (results.firstSubtitle !== -1 && this.mem.imageCertaintyCache[parRow] <= 0.5 * imageCertaintyScore) {
+                  results.uncertain = true;
+                  break outerLoop;
+                }
+              }
+            }
           }
         }
+
+        break outerLoop;
+      }
+
+      // if we had to verify a blank space, we need th check that the current image score is
+      // at least 50% of the final candidate's image certainty score.
+      if (finalRun) {
+        if (results.firstImage !== -1 && this.mem.imageCertaintyCache[results.firstImage] < imageCertaintyScore * 2) {
+          results.uncertain = true;
+        }
+
         break outerLoop;
       }
 

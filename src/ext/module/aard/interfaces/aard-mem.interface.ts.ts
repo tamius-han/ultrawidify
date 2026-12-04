@@ -14,6 +14,7 @@ export interface AardMem_SubtitleScan {
 
 export interface AardMem {
   subtitleScan: AardMem_SubtitleScan,
+  imageCertaintyCache: number[],
 }
 
 let totalPhaseArraySize: number;
@@ -38,6 +39,13 @@ export function initAardMem(settings: AardSettings): AardMem {
       subtitleFullPhases: createPhaseBuffer(),
       phaseLengthFrequency: new Array<number>(settings.subtitles.maxValidLetter + 1).fill(0),
     },
+    imageCertaintyCache: new Array<number>(Math.max(settings.canvasDimensions.sampleCanvas.width, settings.canvasDimensions.sampleCanvas.height)).fill(0)
+  }
+}
+
+export function clearImageCertaintyCache(mem: AardMem) {
+  for (let i = 0; i < mem.imageCertaintyCache.length; i++) {
+    mem.imageCertaintyCache[i] = -1;
   }
 }
 
