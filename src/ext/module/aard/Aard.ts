@@ -2006,7 +2006,7 @@ export class Aard {
           break outerLoop;
         }
 
-        const parRow = searchRow + 2 * scanSpacing;
+        const parRow = (searchRow + 3) * scanSpacing;
 
         if (scanSpacing > 0) {
           if (results.firstImage === -1 || searchRow < results.firstImage) {
