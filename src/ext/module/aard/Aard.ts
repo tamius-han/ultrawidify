@@ -530,6 +530,11 @@ export class Aard {
       this.testResults.detectedAr = this.getAr();
     }
 
+    if (this.testResults.detectedAr > this.settings.active.aard.limits.maxAr || this.testResults.detectedAr < this.settings.active.aard.limits.minAr) {
+      this.testResults.aspectRatioUncertain = true;
+      this.testResults.aspectRatioUncertainReason = AardUncertainReason.AspectRatioTooWide;
+    }
+
     const lastAr = this.testResults.stability.ratios[this.testResults.stability.ratioIndex];
     this.testResults.stability.ratioIndex = (this.testResults.stability.ratioIndex + 1) % this.testResults.stability.ratios.length;
     this.testResults.stability.ratios[this.testResults.stability.ratioIndex] = this.testResults.detectedAr;
@@ -537,7 +542,6 @@ export class Aard {
     const delta = Math.abs(this.testResults.detectedAr - lastAr);
     this.testResults.stability.deltas[this.testResults.stability.deltaIndex] = delta;
     this.testResults.stability.deltaIndex = (this.testResults.stability.deltaIndex + 1) % this.testResults.stability.deltas.length;
-
   }
 
   /**

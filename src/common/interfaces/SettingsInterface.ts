@@ -121,7 +121,12 @@ export interface AardSettings {
       subtitleLow: number,
       subtitleHigh: number,
     }
-  }
+  },
+
+  limits: {
+    minAr: number,
+    maxAr: number,
+  },
 
   earlyStopOptions: {
     stopAfterFirstDetection: boolean;

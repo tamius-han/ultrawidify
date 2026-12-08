@@ -2,5 +2,6 @@ export enum AardUncertainReason {
   InsufficientEdgeDetectionQuality = 1,
   LetterboxNotCenteredEnough = 2,
   TopAndBottomRowMismatch = 3,
-  InvalidImageDetection,
+  InvalidImageDetection = 4,
+  AspectRatioTooWide = 5,
 }

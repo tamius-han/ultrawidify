@@ -68,6 +68,16 @@ const ExtensionConf: SettingsInterface = {
       }
     },
 
+    limits: {
+      minAr: 0.42,  // 21:9 vertical ... ish
+      maxAr: 4.2,   // something random. Real world examples:
+                    //    * Ultra Panavision format goes up to 2.76
+                    //    * How The West Was Won (1962) goes up to 2.89
+                    //    * Video for Laibach: The Whistleblowers is probably the widest you can legitimately get at 3.756
+                    //    * Napoleon (1927) gets up to 4:1 (allegedly)
+                    // I think there's absolutely no legitimate content that goes beyond that
+    },
+
     subtitles: {
       subtitleCropMode: AardSubtitleCropMode.ResetAR,
       resumeAfter: 5000,

@@ -891,6 +891,11 @@ const ExtensionConfPatch = Object.freeze([
         }
       }
     }
+  }, {
+    forVersion: '7.1.4',
+    updateFn: (userOptions: SettingsInterface, defaultOptions, logger?) => {
+      userOptions.aard.limits = defaultOptions.aard.limits;
+    }
   }
 
 ]);
