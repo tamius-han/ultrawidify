@@ -2,6 +2,9 @@ import { AardTestResult_SubtitleRegion, AardTestResultFlags, AardTestResults } f
 import { AardSettings, AardSubtitleScanOptions } from '@src/common/interfaces/SettingsInterface';
 import template from './debug-results.component.html?raw';
 
+const PERF_ROWS = ['current', 'average', 'low'] as const;
+type PerfRow = typeof PERF_ROWS[number];
+
 export class AardDebugResults {
 
   private _element: HTMLElement = document.createElement('div');
@@ -14,9 +17,27 @@ export class AardDebugResults {
 
   private elements: any;
 
+  setOpacity(percent: 100 | 50 | 0) {
+    this.element.dataset.opacity = `${percent}`;
+    this.element.querySelectorAll<HTMLButtonElement>('[data-opacity-button]').forEach(btn => {
+      btn.style.fontWeight = btn.dataset.opacityButton === `${percent}` ? 'bold' : '';
+    });
+
+    const win = this.element.parentElement;
+    if (win) {
+      win.style.background = percent === 100 ? '#000' : percent === 50 ? 'rgba(0, 0, 0, 0.5)' : 'transparent';
+      win.style.border = percent === 0 ? 'none' : '1px solid #fa6';
+    }
+  }
+
   constructor() {
     this.element = document.createElement('div');
     this.element.innerHTML = template;
+
+    this.element.querySelectorAll<HTMLButtonElement>('[data-opacity-button]').forEach(btn => {
+      btn.onclick = () => this.setOpacity(+btn.dataset.opacityButton as 100 | 50 | 0);
+    });
+    this.setOpacity(100);
 
     this.elements = {
       status: {
@@ -37,6 +58,35 @@ export class AardDebugResults {
         detected: this.element.querySelector('#uw-aard-debug_ar-chart_detected canvas') as HTMLCanvasElement,
       },
       chartCanvas: this.element.querySelector('#uw-aard-debug_aard-status_chart canvas') as HTMLCanvasElement,
+      performance: {
+        bars: {
+          current: this.element.querySelector('#uw-aard-debug_performance-current') as HTMLElement,
+          average: this.element.querySelector('#uw-aard-debug_performance-average') as HTMLElement,
+          low: this.element.querySelector('#uw-aard-debug_performance-low') as HTMLElement,
+        },
+        graphs: {
+          current: this.element.querySelector('#uw-aard-debug_performance-current-graph') as HTMLCanvasElement,
+          average: this.element.querySelector('#uw-aard-debug_performance-average-graph') as HTMLCanvasElement,
+          low: this.element.querySelector('#uw-aard-debug_performance-low-graph') as HTMLCanvasElement,
+        },
+        times: {
+          current: {
+            draw: this.element.querySelector('#uw-aard-debug_ar_current_draw') as HTMLElement,
+            getImage: this.element.querySelector('#uw-aard-debug_ar_current_get-img') as HTMLElement,
+            scan: this.element.querySelector('#uw-aard-debug_ar_current_scan') as HTMLElement,
+          },
+          average: {
+            draw: this.element.querySelector('#uw-aard-debug_ar_average_draw') as HTMLElement,
+            getImage: this.element.querySelector('#uw-aard-debug_ar_average_get-img') as HTMLElement,
+            scan: this.element.querySelector('#uw-aard-debug_ar_average_scan') as HTMLElement,
+          },
+          low: {
+            draw: this.element.querySelector('#uw-aard-debug_ar_low_draw') as HTMLElement,
+            getImage: this.element.querySelector('#uw-aard-debug_ar_low_get-img') as HTMLElement,
+            scan: this.element.querySelector('#uw-aard-debug_ar_low_scan') as HTMLElement,
+          },
+        },
+      },
       subtitleVerification: {
         topTable: this.element.querySelector('#uw-aard-subtitle-verification-top-table') as HTMLElement,
         bottomTable: this.element.querySelector('#uw-aard-subtitle-verification-bottom-table') as HTMLElement,
@@ -58,11 +108,76 @@ export class AardDebugResults {
   private chartX = 0;
   private readonly CHART_RESET_COLUMNS = 5;
 
-  updateChart() {
-    const canvas: HTMLCanvasElement = this.elements.chartCanvas;
-    const column = this.elements.status.noLetterbox.parentElement as HTMLElement;
-    const width = Math.floor(canvas.clientWidth);
-    const height = Math.floor(column.getBoundingClientRect().height);
+  private perfGraphX = new Map<HTMLCanvasElement, number>();
+  // Stages shown in the performance graph (bottom to top); [stage key, color]
+  private readonly PERF_GRAPH_STAGES: [string, string][] = [
+    ['draw', 'rgb(16, 16, 162)'],
+    ['getImage', 'rgb(58, 42, 208)'],
+    ['scan', '#eacc54'],
+  ];
+
+  updatePerformance(
+    barHtml: Record<PerfRow, string>,
+    times: Record<PerfRow, Record<string, number> | null>,
+    appendToGraph: boolean
+  ) {
+    for (const row of PERF_ROWS) {
+      this.setHtml(this.elements.performance.bars[row], barHtml[row]);
+
+      for (const [stage] of this.PERF_GRAPH_STAGES) {
+        const text = times[row] ? (times[row][stage] ?? 0).toFixed(1) : '×';
+        const el = this.elements.performance.times[row][stage] as HTMLElement;
+        if (el.textContent !== text) {
+          el.textContent = text;
+        }
+      }
+
+      if (appendToGraph) {
+        this.drawPerformanceGraph(this.elements.performance.graphs[row], times[row]);
+      }
+    }
+  }
+
+  /**
+   * Layout measurements are cached, because reading them after DOM writes forces a synchronous
+   * reflow on every update. They're invalidated whenever the window is resized.
+   */
+  private layout: {
+    chart: {
+      width: number,
+      height: number,
+      separators: number[],
+      rects: Record<string, {y: number, height: number}>,
+      colors: Record<string, string>,
+    } | null,
+    graphs: Map<HTMLCanvasElement, {width: number, height: number}>,
+  } = {chart: null, graphs: new Map()};
+  private resizeObserver?: ResizeObserver;
+
+  private invalidateLayout = () => {
+    this.layout = {chart: null, graphs: new Map()};
+  };
+
+  private observeResize() {
+    if (!this.resizeObserver && typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(this.invalidateLayout);
+      this.resizeObserver.observe(this.element);
+    }
+  }
+
+  /**
+   * Scale is 1ms = 1px, each stage rounded up.
+   */
+  private drawPerformanceGraph(canvas: HTMLCanvasElement, times: Record<string, number> | null) {
+    this.observeResize();
+    let size = this.layout.graphs.get(canvas);
+    if (!size) {
+      size = {width: Math.floor(canvas.clientWidth), height: Math.floor(canvas.clientHeight)};
+      if (size.width && size.height) {
+        this.layout.graphs.set(canvas, size);
+      }
+    }
+    const {width, height} = size;
     if (!width || !height) {
       return; // not attached/visible yet
     }
@@ -72,32 +187,143 @@ export class AardDebugResults {
       return;
     }
 
+    let x = this.perfGraphX.get(canvas) ?? 0;
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, width, height);
+      ctx.clearRect(0, 0, width, height);
+      x = 0;
+    }
+
+    for (let i = 0; i <= this.CHART_RESET_COLUMNS; i++) {
+      ctx.clearRect((x + i) % width, 0, 1, height);
+    }
+
+    if (times) {
+      let y = height;
+      for (const [stage, color] of this.PERF_GRAPH_STAGES) {
+        const stageHeight = Math.min(Math.ceil(times[stage] ?? 0), y);
+        if (stageHeight <= 0) {
+          continue;
+        }
+        y -= stageHeight;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, 1, stageHeight);
+      }
+    }
+
+    this.perfGraphX.set(canvas, (x + 1) % width);
+  }
+
+  // Tracks of combined lines: index = 0-based track slot within the line
+  private readonly TRACK_SLOTS: Record<string, number> = {
+    noLetterbox: 0,
+    doubleLetterbox: 1,
+    arStable: 0,
+    arDeltaStable: 1,
+    arUnstable: 2,
+    subtitlesNone: 0,
+    subtitlesUncertain: 1,
+    subtitlesConfirmed: 2,
+  };
+
+  private computeChartLayout() {
+    const canvas: HTMLCanvasElement = this.elements.chartCanvas;
+    const chartRow = (canvas.parentElement as HTMLElement).parentElement as HTMLElement; // row containing both the lines and the canvas
+    const width = Math.floor(canvas.clientWidth);
+    const rowRect = chartRow.getBoundingClientRect();
+    const height = Math.floor(rowRect.height);
+    if (!width || !height) {
+      return null; // not attached/visible yet
+    }
+
+    const TRACK_INSET = 2; // keeps tracks away from the separators
+    const lineSelector = '.uw-aard-debug_chart-line';
+
+    const tracksPerLine = new Map<HTMLElement, number>();
+    for (const key in this.TRACK_SLOTS) {
+      const lineEl = (this.elements.status[key] as HTMLElement).closest(lineSelector) as HTMLElement;
+      tracksPerLine.set(lineEl, Math.max(tracksPerLine.get(lineEl) ?? 0, this.TRACK_SLOTS[key] + 1));
+    }
+
+    // Dotted separators go in the gaps between main lines
+    const firstLine = this.elements.status.noLetterbox.closest(lineSelector) as HTMLElement;
+    const lineEls = Array.from(firstLine.parentElement!.children) as HTMLElement[];
+    const separators: number[] = [];
+    for (let i = 1; i < lineEls.length; i++) {
+      const prevBottom = lineEls[i - 1].getBoundingClientRect().bottom;
+      const nextTop = lineEls[i].getBoundingClientRect().top;
+      separators.push(Math.round((prevBottom + nextTop) / 2 - rowRect.top));
+    }
+
+    const rects: Record<string, {y: number, height: number}> = {};
+    const colors: Record<string, string> = {};
+    for (const key in this.elements.status) {
+      const el = this.elements.status[key] as HTMLElement;
+      colors[key] = getComputedStyle(el).getPropertyValue('--on-color').trim() || '#fff';
+
+      if (key in this.TRACK_SLOTS) {
+        const lineRect = (el.closest(lineSelector) as HTMLElement).getBoundingClientRect();
+        const trackCount = tracksPerLine.get(el.closest(lineSelector) as HTMLElement)!;
+        const available = lineRect.height - 2 * TRACK_INSET;
+        // Equal integer track heights; the remainder becomes top/bottom padding
+        const trackHeight = Math.floor(available / trackCount);
+        const padding = Math.floor((available - trackHeight * trackCount) / 2);
+        rects[key] = {
+          y: Math.round(lineRect.top - rowRect.top + TRACK_INSET + padding + this.TRACK_SLOTS[key] * trackHeight),
+          height: trackHeight,
+        };
+      } else {
+        const rect = el.getBoundingClientRect();
+        rects[key] = {y: rect.top - rowRect.top + TRACK_INSET, height: rect.height - 2 * TRACK_INSET};
+      }
+    }
+
+    return {width, height, separators, rects, colors};
+  }
+
+  updateChart() {
+    this.observeResize();
+    this.layout.chart ??= this.computeChartLayout();
+    const layout = this.layout.chart;
+    if (!layout) {
+      return;
+    }
+    const {width, height} = layout;
+
+    const canvas: HTMLCanvasElement = this.elements.chartCanvas;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return;
+    }
+
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      ctx.clearRect(0, 0, width, height);
       this.chartX = 0;
     }
 
-    const columnTop = column.getBoundingClientRect().top;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(this.chartX, 0, 1, height);
+    ctx.clearRect(this.chartX, 0, 1, height);
+
+    if (this.chartX % 2 === 0) {
+      ctx.fillStyle = '#222';
+      for (const y of layout.separators) {
+        ctx.fillRect(this.chartX, y, 1, 1);
+      }
+    }
 
     for (const key in this.elements.status) {
-      const el = this.elements.status[key] as HTMLElement;
-      if (!el.classList.contains('on')) {
+      if (!(this.elements.status[key] as HTMLElement).classList.contains('on')) {
         continue;
       }
-      const rect = el.getBoundingClientRect();
-      ctx.fillStyle = getComputedStyle(el).getPropertyValue('--on-color').trim() || '#fff';
-      ctx.fillRect(this.chartX, rect.top - columnTop, 1, rect.height);
+      ctx.fillStyle = layout.colors[key];
+      ctx.fillRect(this.chartX, layout.rects[key].y, 1, layout.rects[key].height);
     }
 
     // Blank out the columns that will be drawn next.
-    ctx.fillStyle = '#000';
     for (let i = 1; i <= this.CHART_RESET_COLUMNS; i++) {
-      ctx.fillRect((this.chartX + i) % width, 0, 1, height);
+      ctx.clearRect((this.chartX + i) % width, 0, 1, height);
     }
 
     this.chartX = (this.chartX + 1) % width;
@@ -142,8 +368,15 @@ export class AardDebugResults {
   private readonly AR_MAX = 3;
 
   private drawArChartColumn(canvas: HTMLCanvasElement, ar: number, dotted: boolean = false) {
-    const width = Math.floor(canvas.clientWidth);
-    const height = Math.floor(canvas.clientHeight);
+    this.observeResize();
+    let size = this.layout.graphs.get(canvas);
+    if (!size) {
+      size = {width: Math.floor(canvas.clientWidth), height: Math.floor(canvas.clientHeight)};
+      if (size.width && size.height) {
+        this.layout.graphs.set(canvas, size);
+      }
+    }
+    const {width, height} = size;
     if (!width || !height) {
       return;
     }
@@ -157,14 +390,12 @@ export class AardDebugResults {
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, width, height);
+      ctx.clearRect(0, 0, width, height);
       x = 0;
     }
 
-    ctx.fillStyle = '#000';
     for (let i = 0; i <= this.CHART_RESET_COLUMNS; i++) {
-      ctx.fillRect((x + i) % width, 0, 1, height);
+      ctx.clearRect((x + i) % width, 0, 1, height);
     }
 
     if (ar > 0) {
@@ -193,12 +424,20 @@ export class AardDebugResults {
     this.arChartX.set(canvas, (x + 1) % width);
   }
 
-  buildRatioStabilityTable(results: AardTestResults, settings: AardSettings) {
-    for (let i = 0; i < results.stability.ratios.length; i++) {
-      this.elements.arStability.ratioHistoryHistoryLengthSetting.innerHTML = settings.stability.arSampleCount;
-      this.elements.arStability.ratioHistoryLength.innerHTML = results.stability.ratios.length;
-      this.elements.arStability.ratioHistory.innerHTML = results.stability.ratios.map(r => r.toFixed(3)).join(' &middot; ');
+  private lastHtml = new WeakMap<HTMLElement, string>();
+
+  // Rewriting identical innerHTML still destroys and rebuilds the DOM subtree, so skip unchanged writes.
+  private setHtml(el: HTMLElement, html: string) {
+    if (this.lastHtml.get(el) !== html) {
+      el.innerHTML = html;
+      this.lastHtml.set(el, html);
     }
+  }
+
+  buildRatioStabilityTable(results: AardTestResults, settings: AardSettings) {
+    this.setHtml(this.elements.arStability.ratioHistoryHistoryLengthSetting, `${settings.stability.arSampleCount}`);
+    this.setHtml(this.elements.arStability.ratioHistoryLength, `${results.stability.ratios.length}`);
+    this.setHtml(this.elements.arStability.ratioHistory, results.stability.ratios.map(r => r.toFixed(3)).join(' &middot; '));
   }
 
   buildSSRStabilityTable(
@@ -244,11 +483,11 @@ export class AardDebugResults {
         `;
       }
     }
-    this.elements.subtitleVerification.topTable.innerHTML = htmlTop;
-    this.elements.subtitleVerification.bottomTable.innerHTML = htmlBottom;
+    this.setHtml(this.elements.subtitleVerification.topTable, htmlTop);
+    this.setHtml(this.elements.subtitleVerification.bottomTable, htmlBottom);
 
-    this.elements.subtitleVerification.topStatus.innerHTML = `<span>${ssr.top.hasSubtitle ? 'subs' : 'no subs'} &middot; ${ssr.top.subtitlesUnstable ? 'unstable' : 'stable'}</span>`
-    this.elements.subtitleVerification.bottomStatus.innerHTML = `<span>${ssr.bottom.hasSubtitle ? 'subs' : 'no subs'} &middot; ${ssr.bottom.subtitlesUnstable ? 'unstable' : 'stable'}</span>`
+    this.setHtml(this.elements.subtitleVerification.topStatus, `<span>${ssr.top.hasSubtitle ? 'subs' : 'no subs'} &middot; ${ssr.top.subtitlesUnstable ? 'unstable' : 'stable'}</span>`);
+    this.setHtml(this.elements.subtitleVerification.bottomStatus, `<span>${ssr.bottom.hasSubtitle ? 'subs' : 'no subs'} &middot; ${ssr.bottom.subtitlesUnstable ? 'unstable' : 'stable'}</span>`);
   }
 
 }

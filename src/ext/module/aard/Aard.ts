@@ -633,9 +633,6 @@ export class Aard {
           );
         }
 
-
-        this.timer.current.fastBlackLevel = performance.now() - this.timer.current.start;
-
         // if we detect no letterbox, we don't test anything — instead, we immediately reset
         if (this.testResults.letterboxOrientation === LetterboxOrientation.NotLetterbox) {
           // TODO: reset aspect ratio to "AR not applied"
@@ -701,7 +698,6 @@ export class Aard {
         // reset to default if no letterbox
         if (this.testResults.letterboxOrientation === LetterboxOrientation.NotLetterbox) {
           // console.warn('DETECTED NOT LETTERBOX! (resetting)')
-          this.timer.arChanged();
           this.updateAspectRatio(this.defaultAr!, {forceReset: true});
           this.testResults.activeLetterbox.width = 0;
           this.testResults.activeLetterbox.offset = 0;
@@ -1395,7 +1391,7 @@ export class Aard {
       }
     }
 
-    this.timer.current.subtitleScan = performance.now() - this.timer.current.start;
+    this.timer.current.scan = performance.now() - this.timer.current.start;
   }
 
 

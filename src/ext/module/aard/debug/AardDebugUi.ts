@@ -1,7 +1,6 @@
 import { AardDebugResults } from '@src/ext/module/aard/debug/debug-results.component';
 import { Aard } from '../Aard';
 import { AardPerformanceData } from '../AardTimers';
-import { FallbackCanvas } from '../gl/FallbackCanvas';
 import { AardTestResults } from '@src/ext/module/aard/interfaces/aard-test-results.interface';
 import Settings from '@src/ext/module/settings/Settings';
 
@@ -40,50 +39,17 @@ export class AardDebugUi {
      <div style="
         position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; display: flex; flex-direction: column; pointer-events: none; z-index: 9999; font-size: 16px; font-family: 'Overpass Mono', monospace;
       ">
-        <div id="uw-aard-debug-ui_topbar" style="width: 100%; display: flex; flex-direction: row; justify-content: space-between; backdrop-filter: blur(0.5rem) brightness(0.5);">
-          <div style="padding: 1rem; color: #fff">
-            <h1>Aard debug overlay</h1>
-          </div>
-          <div id="uw-aard-debug-ui_taskbar" style="pointer-events: all; display: flex; flex-direction: column; margin-right: 1rem;"></div>
-          <div style="pointer-events: all; display: flex; flex-direction: column; margin-right: 1rem;">
-            <button id="uw-aard-debug_show-detection-details">Show det. details</button>
-            <button id="uw-aard-debug_hide-detection-details">Hide det. details</button>
-          </div>
-
           <style>
-            #uw-aard-debug_performance-container #uw-aard-debug_performance-popup {
-              display: none;
-            }
-            #uw-aard-debug_performance-container:hover #uw-aard-debug_performance-popup {
-              display: block;
-              position: fixed;
-              left: 0;
-              top: 3rem;
-              width: 100vw;
-
-              color: #aaa;
-              background-color: #000;
-              border: 2px solid #fa6;
-              padding: 16px;
-              padding-right: 32px;
-              box-sizing: border-box;
-
-              backdrop-filter: blur(1rem) brightness(0.5);
-
-              pointer-events: none;
-              font-size: 12px;
-            }
-
             #${div.id} {
               overflow: hidden;
 
               .indicator {
                 position: relative;
-                height: 1.5rem;
-                padding-top: 0.25rem;
-                padding-bottom: 0.25rem;
+                // height: 1.5rem;
+                // padding-top: 0.25rem;
+                // padding-bottom: 0.25rem;
 
-                width: 24rem;
+                // width: 24rem;
                 text-align: right;
               }
 
@@ -151,16 +117,18 @@ export class AardDebugUi {
             }
           </style>
 
-          <div id="uw-aard-debug_performance-container" style="flex-grow: 1; position: relative; pointer-events: auto;">
-            <div id="uw-aard-debug_performance-mini" style="width: 100%; color: #aaa; display: flex; flex-direction: column; font-size: 12px;"></div>
-            <div id="uw-aard-debug_performance-popup" style="position: fixed; top: 3rem; z-index: 3000;">
+
+        <div id="uw-aard-debug-ui_controls" class="uw-aard-debug-window" data-title="Aard debug overlay controls" style="position: fixed; left: 0; top: 0; pointer-events: all; background: #000; border: 1px solid #fa6;">
+          <div class="uw-aard-debug-window_handle" style="cursor: move; background: #222; color: #fff; padding: 0.5rem 1rem; font-size: 16px; user-select: none;">Aard debug overlay controls</div>
+          <div style="padding: 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;">
+            <div id="uw-aard-debug-ui_taskbar" style="display: flex; flex-direction: row; flex-wrap: wrap; gap: 0.25rem;"></div>
+            <div style="display: flex; flex-direction: row; gap: 0.25rem;">
+              <button id="uw-aard-debug_show-detection-details">Show det. details</button>
+              <button id="uw-aard-debug_hide-detection-details">Hide det. details</button>
             </div>
-          </div>
-          <div style="pointer-events: all">
             <button id="uw-aard-debug-ui_close-overlay">Close overlay</button>
           </div>
         </div>
-
 
         <div id="uw-aard-debug-ui_body">
           <div class="uw-aard-debug-window" data-title="AARD IN" style="position: fixed; left: 0; top: 8rem; pointer-events: all; background: #000; border: 1px solid #fa6;">
@@ -219,6 +187,10 @@ export class AardDebugUi {
       win.addEventListener('pointerdown', () => this.bringToFront(win));
       this.bringToFront(win);
 
+      if (win.id === 'uw-aard-debug-ui_controls') {
+        return;
+      }
+
       const button = document.createElement('button');
       button.textContent = win.dataset.title;
       button.onclick = () => {
@@ -240,25 +212,25 @@ export class AardDebugUi {
 
   private zCounter = 0;
 
-  private get topBarHeight(): number {
-    return document.getElementById('uw-aard-debug-ui_topbar')?.offsetHeight ?? 0;
-  }
-
   private positionInitial() {
     const body = document.getElementById('uw-aard-debug-ui_body');
     const previousDisplay = body.style.display;
     body.style.display = 'flex';
 
+    const controls = document.getElementById('uw-aard-debug-ui_controls');
     const [aardIn, results, aardResult] = Array.from(
       this.uiAnchorElement.querySelectorAll<HTMLElement>('.uw-aard-debug-window')
-    );
+    ).filter(win => win !== controls);
     const gap = 8;
-    const top = this.topBarHeight + gap;
+    const top = gap;
+
+    controls.style.left = `${gap}px`;
+    controls.style.top = `${gap}px`;
 
     aardIn.style.left = `${gap}px`;
-    aardIn.style.top = `${top}px`;
+    aardIn.style.top = `${top + controls.offsetHeight + gap}px`;
     aardResult.style.left = `${gap}px`;
-    aardResult.style.top = `${top + aardIn.offsetHeight + gap}px`;
+    aardResult.style.top = `${top + controls.offsetHeight + gap + aardIn.offsetHeight + gap}px`;
     // anchored to the right edge so it stays on-screen when its content grows
     results.style.left = 'auto';
     results.style.right = `${gap}px`;
@@ -275,7 +247,7 @@ export class AardDebugUi {
     if (win.style.display === 'none') {
       return;
     }
-    const minTop = this.topBarHeight;
+    const minTop = 0;
     const maxLeft = Math.max(0, window.innerWidth - win.offsetWidth);
     const maxTop = Math.max(minTop, window.innerHeight - win.offsetHeight);
     win.style.left = `${Math.min(Math.max(win.offsetLeft, 0), maxLeft)}px`;
@@ -303,7 +275,7 @@ export class AardDebugUi {
         // keep at least part of the title bar reachable
         const minVisible = 50;
         const left = Math.min(Math.max(move.clientX - offsetX, minVisible - win.offsetWidth), window.innerWidth - minVisible);
-        const top = Math.min(Math.max(move.clientY - offsetY, this.topBarHeight), window.innerHeight - handle.offsetHeight);
+        const top = Math.min(Math.max(move.clientY - offsetY, 0), window.innerHeight - handle.offsetHeight);
         win.style.left = `${left}px`;
         win.style.top = `${top}px`;
       };
@@ -340,203 +312,77 @@ export class AardDebugUi {
     this.aard.start();
   }
 
-  private updatePerformanceResults() {
-    const previewDiv = document.getElementById('uw-aard-debug_performance-mini');
-    const popupDiv = document.getElementById('uw-aard-debug_performance-popup');
+  private updatePerformanceResults(appendToGraph: boolean) {
+    const current = this.getStageTimes(this.aard.timer.current);
+    const average = this.getStageTimes(this.aard.timer.average);
+    const low = this.getStageTimes(this.aard.timer.onePercentLow);
 
-    const previewContent = `
-      <div style="display: flex; flex-direction: row">
-        <div style="width: 120px">Current:</div>
-        <div style="flex-grow: 1;">${this.generateMiniGraphBar(this.aard.timer.current)}</div>
-      </div>
-      <div style="display: flex; flex-direction: row">
-        <div style="width: 120px">Average:</div>
-        <div style="flex-grow: 1">${this.generateMiniGraphBar(this.aard.timer.average)}</div>
-      </div>
-      <div style="display: flex; flex-direction: row">
-        <div style="width: 120px">Last chg.:</div>
-        <div></div>
-        <div style="flex-grow: 1">${this.generateMiniGraphBar(this.aard.timer.lastChange)}</div>
-      </div>
-    `;
-
-    const popupContent = `
-      <h2 style="color: #fa6; margin-bottom: 1rem">Detailed performance analysis:</h2>
-      <div>
-       <span style="color: #fff">About:</span><br/>
-        canvas type: <span style="color: #fa6">${!this.aard.canvasStore.main ? '<canvas not initialized>' : this.aard.canvasStore.main instanceof FallbackCanvas ? '2dCanvas' : 'webgl'}</span> |
-        experimental default: <span style="color: #fa6">${this.aard.settings.active.aard.aardType}</span>
-      </div>
-
-      <br/>
-
-      <div style="width: 100%; display: flex; flex-direction: column">
-        <div style="margin-bottom: 1rem;">
-          ${this.generateRawTimes(this.aard.timer.current)}
-        </div>
-        <div style="color: #fff">Stage times (not cumulative):</div>
-        <div style="display: flex; flex-direction: row; width: 100%; height: 150px">
-          <div style="width: 160px; text-align: right; padding-right: 4px;">Current:</div>
-          <div style="flex-grow: 1;">${this.generateMiniGraphBar(this.aard.timer.current, true)}</div>
-        </div>
-
-        <div style="margin-bottom: 1rem;">
-          ${this.generateRawTimes(this.aard.timer.average)}
-        </div>
-        <div style="color: #fff">Stage times (not cumulative):</div>
-        <div style="display: flex; flex-direction: row; width: 100%; height: 150px">
-          <div style="width: 160px; text-align: right; padding-right: 4px;">Average:</div>
-          <div style="flex-grow: 1;">${this.generateMiniGraphBar(this.aard.timer.average, true)}</div>
-        </div>
-
-        <div style="margin-bottom: 1rem;">
-          ${this.generateRawTimes(this.aard.timer.lastChange)}
-        </div>
-        <div style="display: flex; flex-direction: row; width: 100%; height: 150px">
-          <div style="width: 160px; text-align: right; padding-right: 4px;">Last change:</div>
-          <div style="flex-grow: 1;">${this.generateMiniGraphBar(this.aard.timer.lastChange, true)}</div>
-        </div>
-
-        <!-- <pre>${JSON.stringify({current: this.aard.timer.current, average: this.aard.timer.average, lastChange: this.aard.timer.lastChange}, null, 2)}</pre> -->
-      </div>
-    `
-
-    previewDiv.innerHTML = previewContent;
-    popupDiv.innerHTML = popupContent;
+    this.debugResults.updatePerformance(
+      {
+        current: this.generateMiniGraphBar(current),
+        average: this.generateMiniGraphBar(average),
+        low: this.generateMiniGraphBar(low),
+      },
+      {current, average, low},
+      appendToGraph
+    );
   }
 
-  private getBarLabel(width: number, leftOffset: number, topOffset: number, label: string, detailed: boolean, extraStyles?: string) {
-    if (!detailed) {
-      return '';
-    }
+  private readonly PERF_STAGES: [string, string][] = [
+    ['draw', '#007'],
+    ['getImage', '#00a'],
+    ['scan', 'rgba(234, 204, 84, 1)'],
+  ];
 
-    let offsets: string;
-    let text: string = '';
-
-    if (leftOffset + width < 80) {
-      // at the end of the bar
-      offsets = `left: ${leftOffset + width}%;`;
-    } else {
-      if (width < 15 && leftOffset < 100) {
-        // before the bar
-        offsets = `right: ${100 - leftOffset}%;`;
-        text = 'color: #fff;';
-      } else {
-        // inside the bar, aligned to right
-        offsets = `right: ${Math.max(100 - (leftOffset + width), 0)}%;`
-      }
-    }
-
-    return `
-      <div style="
-        position: absolute;
-        ${offsets} top: ${topOffset}px;
-        padding-left: 0.5rem; padding-right: 0.5rem;đ
-        ${text}
-        text-shadow: 0 0 2px #000, 0 0 2px #000; 0 0 2px #000; 0 0 2px #000;
-        ${extraStyles}
-      ">
-        ${label}
-      </div>
-    `;
-  }
-
-  private generateRawTimes(timer) {
-    return `
-      <span style="color: #fff">Raw times (cumulative; -1 = test was skipped):</span><br/>
-      draw        <span style="color: #fa6; margin-right: 0.5rem;">${timer.draw.toFixed(2)}ms</span>
-      get data    <span style="color: #fa6; margin-right: 0.5rem;">${timer.getImage.toFixed(2)}ms</span>
-      black lv.   <span style="color: #fa6; margin-right: 0.5rem;">${timer.fastBlackLevel.toFixed(2)}ms</span>
-      guard/image <span style="color: #fa6; margin-right: 0.5rem;">${timer.guardLine.toFixed(3)}ms</span>
-      edge        <span style="color: #fa6; margin-right: 0.5rem;">${timer.edgeScan.toFixed(2)}ms</span>
-      gradient    <span style="color: #fa6; margin-right: 0.5rem;">${timer.gradient.toFixed(3)}ms</span>
-      post        <span style="color: #fa6; margin-right: 0.5rem;">${timer.scanResults.toFixed(2)}ms</span>
-      subtitle    <span style="color: #fa6; margin-right: 0.5rem;">${timer.subtitleScan.toFixed(2)}ms</span>
-    `;
-  }
-
-  private generateMiniGraphBar(perf: AardPerformanceData, detailed: boolean = false) {
+  /**
+   * AardPerformanceData holds cumulative times (-1 = not measured). This converts them into per-stage durations.
+   */
+  private getStageTimes(perf: AardPerformanceData): Record<string, number> | null {
     if (!perf) {
+      return null;
+    }
+
+    const times: Record<string, number> = {};
+    let total = 0;
+    for (const [stage] of this.PERF_STAGES) {
+      times[stage] = Math.max(perf[stage] - total, 0);
+      total += times[stage];
+    }
+    times.total = total;
+
+    return times;
+  }
+
+  private generateMiniGraphBar(times: Record<string, number> | null) {
+    if (!times) {
       return `
         n/a
       `;
     }
 
-    let total = 0;
-
-    const draw = Math.max(perf.draw, 0);
-    total += draw;
-
-    const getImageStart = draw;
-    const getImage = Math.max(perf.getImage - total, 0);
-    total += getImage;
-
-    const fastBlackLevelStart = getImageStart + getImage;
-    const fastBlackLevel = Math.max(perf.fastBlackLevel - total, 0);
-    total += fastBlackLevel;
-
-    const guardLineStart = fastBlackLevelStart + fastBlackLevel;
-    const guardLine = (perf.guardLine !== undefined && perf.guardLine !== -1) ? Math.max(perf.guardLine - total, 0) : 0;
-    total += guardLine;
-
-    const edgeScanStart = guardLineStart + guardLine;
-    const edgeScan = (perf.edgeScan !== undefined && perf.edgeScan !== -1) ? Math.max(perf.edgeScan - total, 0) : 0;
-    total += edgeScan;
-
-    const gradientStart = edgeScanStart + edgeScan;
-    const gradient = (perf.gradient !== undefined && perf.gradient !== -1) ? Math.max(perf.gradient - total, 0) : 0;
-    total += gradient;
-
-    const scanResultsStart = gradientStart + gradient;
-    const scanResults = (perf.scanResults !== undefined && perf.scanResults !== -1) ? Math.max(perf.scanResults - total, 0) : 0;
-    total += scanResults;
-
-    const subtitleScanStart = scanResultsStart + scanResults;
-    const subtitleScan  = Math.max(perf.subtitleScan - total, 0);
-    total += subtitleScan;
+    let start = 0;
+    const stageBars = this.PERF_STAGES.map(([stage, color]) => {
+      const bar = `<div style="position: absolute; top: 2px; left: ${start}%; min-width: 1px; width: ${times[stage]}%; background: ${color}; height: 12px;"></div>`;
+      start += times[stage];
+      return bar;
+    }).join('');
 
     return `
       <div style="width: calc(100% - 2rem); position: relative; text-align: right;">
-        ${detailed ? '' : `${total.toFixed()} ms`}
-        <div style="position: absolute; top: 0; left: 0; width: ${total}%; background: #fff; height: 2px;"></div>
-        ${detailed ? `<div style="position: absolute; top: 0; left: ${total}%; height: 100px; width: 1px; border-left: 1px dotted rgba(255,255,255,0.5)"></div> ` : ''}
-
-        <div style="position: absolute; top: ${detailed ? '2px'  : '2px'}; left: 0; min-width: 1px; width: ${draw}%; background: #007; height: 12px;"></div>
-        ${this.getBarLabel(draw, 0, 2, `draw: ${draw.toFixed(2)} ms`, detailed)}
-
-        <div style="position: absolute; top: ${detailed ? '14px' : '2px'}; left: ${getImageStart}%; min-width: 1px; width: ${getImage}%; background: #00a; height: 12px;"></div>
-        ${this.getBarLabel(getImage, getImageStart, 14, `get data: ${getImage.toFixed(2)} ms`, detailed)}
-
-        <div style="position: absolute; top: ${detailed ? '26px' : '2px'}; left: ${fastBlackLevelStart}%; min-width: 1px; width: ${fastBlackLevel}%; background: #03a; height: 12px;"></div>
-        ${this.getBarLabel(fastBlackLevel, fastBlackLevelStart, 26, `black level: ${fastBlackLevel.toFixed(2)} ms`, detailed)};
-
-        <div style="position: absolute; top: ${detailed ? '38px' : '2px'}; left: ${guardLineStart}%; min-width: 1px; width: ${guardLine}%; background: #0f3; height: 12px;"></div>
-        ${this.getBarLabel(guardLine, guardLineStart, 38, `guard/image line: ${guardLine.toFixed(2)} ms`, detailed)}
-
-        <div style="position: absolute; top: ${detailed ? '50px' : '2px'}; left: ${edgeScanStart}%; min-width: 1px; width: ${edgeScan}%; background: #f51; height: 12px;"></div>
-        ${this.getBarLabel(edgeScan, edgeScanStart, 50, `edge scan (/w validation): ${edgeScan.toFixed(2)} ms`, detailed)}
-
-        <div style="position: absolute; top: ${detailed ? '62px' : '2px'}; left: ${gradientStart}%; min-width: 1px; width: ${gradient}%; background: #fa6; height: 12px;"></div>
-        ${this.getBarLabel(gradient, gradientStart, 62, `gradient: ${gradient.toFixed(2)} ms`, detailed)}
-
-        <div style="position: absolute; top: ${detailed ? '74px' : '2px'}; left: ${scanResultsStart}%; min-width: 1px; width: ${scanResults}%; background: #80f; height: 12px;"></div>
-        ${this.getBarLabel(scanResults, scanResultsStart, 74, `scan results processing: ${scanResults.toFixed(2)} ms`, detailed)}
-
-        <div style="position: absolute; top: ${detailed ? '86px' : '2px'}; left: ${subtitleScanStart}%; min-width: 1px; width: ${subtitleScan}%; background: rgba(234, 204, 84, 1); height: 12px;"></div>
-        ${this.getBarLabel(subtitleScan, subtitleScanStart, 86, `subtitle scan: ${subtitleScan.toFixed(2)} ms`, detailed)}
-
-        ${this.getBarLabel(0, subtitleScan + subtitleScanStart, 98, `total: ${total.toFixed(2)} ms`, detailed, 'color: #fff;')}
+        ${times.total.toFixed()} ms
+        <div style="position: absolute; top: 0; left: 0; width: ${times.total}%; background: #fff; height: 2px;"></div>
+        ${stageBars}
 
         <!-- 60/30 fps markers -->
-        <div style="position: absolute; top: ${detailed ? '-12px' : '0'}; left: 16.666%; width: 1px; border-left: 1px dashed #4f9; height: ${detailed ? '112px' : '12px'}; padding-left: 2px; background-color: rgba(0,0,0,0.5); z-index: ${detailed ? '5' : '2'}000;">60fps</div>
-        <div style="position: absolute; top: ${detailed ? '-12px' : '0'}; left: 33.333%; width: 1px; border-left: 1px dashed #ff0; height: ${detailed ? '112px' : '12px'}; padding-left: 2px; background-color: #000; z-index: ${detailed ? '5' : '2'}000;">30fps</div>
+        <div style="position: absolute; top: 0; left: 16.666%; width: 1px; border-left: 1px dashed #4f9; height: 12px; padding-left: 2px; background-color: rgba(0,0,0,0.5); z-index: 2000;">60fps</div>
+        <div style="position: absolute; top: 0; left: 33.333%; width: 1px; border-left: 1px dashed #ff0; height: 12px; padding-left: 2px; background-color: #000; z-index: 2000;">30fps</div>
       </div>
     `;
   }
 
   _lastAr: undefined;
   updateTestResults(testResults: AardTestResults, timers: { pauseUntil: number }, forceChartUpdate = false) {
-    this.updatePerformanceResults();
+    this.updatePerformanceResults(forceChartUpdate || !(this.aard as any).video?.paused);
 
     if (testResults.aspectRatioUpdated && this.pauseOnArCheck) {
       (this.aard as any).video.pause();
