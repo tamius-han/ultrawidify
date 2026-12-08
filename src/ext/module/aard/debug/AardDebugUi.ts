@@ -4,6 +4,8 @@ import { AardPerformanceData } from '../AardTimers';
 import { AardTestResults } from '@src/ext/module/aard/interfaces/aard-test-results.interface';
 import Settings from '@src/ext/module/settings/Settings';
 
+type PerfRow = 'current' | 'average' | 'low';
+
 export class AardDebugUi {
 
   aard: Aard;
@@ -312,20 +314,50 @@ export class AardDebugUi {
     this.aard.start();
   }
 
-  private updatePerformanceResults(appendToGraph: boolean) {
-    const current = this.getStageTimes(this.aard.timer.current);
-    const average = this.getStageTimes(this.aard.timer.average);
-    const low = this.getStageTimes(this.aard.timer.onePercentLow);
+  // Everything below is preallocated and reused: this runs on every frame, and garbage collection causes visible stutter.
+  private readonly perfTimes = {
+    current: this.createStageTimes(),
+    average: this.createStageTimes(),
+    low: this.createStageTimes(),
+  };
+  private readonly perfTimesArg: Record<PerfRow, Record<string, number> | null> = {current: null, average: null, low: null};
+  private readonly perfBarHtml: Record<PerfRow, string | undefined> = {current: undefined, average: undefined, low: undefined};
+  private readonly perfBarKey: Record<PerfRow, Int32Array> = {
+    current: new Int32Array(4).fill(-1),
+    average: new Int32Array(4).fill(-1),
+    low: new Int32Array(4).fill(-1),
+  };
 
-    this.debugResults.updatePerformance(
-      {
-        current: this.generateMiniGraphBar(current),
-        average: this.generateMiniGraphBar(average),
-        low: this.generateMiniGraphBar(low),
-      },
-      {current, average, low},
-      appendToGraph
-    );
+  private readonly PERF_KEYS = ['draw', 'getImage', 'scan', 'total'] as const;
+
+  private createStageTimes(): Record<string, number> {
+    return {draw: 0, getImage: 0, scan: 0, total: 0};
+  }
+
+  private updatePerformanceResults(appendToGraph: boolean) {
+    const timer = this.aard.timer;
+    this.updateRow('current', timer.current);
+    this.updateRow('average', timer.average);
+    this.updateRow('low', timer.onePercentLow);
+
+    this.debugResults.updatePerformance(this.perfBarHtml, this.perfTimesArg, appendToGraph);
+  }
+
+  private updateRow(row: PerfRow, perf: AardPerformanceData) {
+    const times = this.getStageTimes(perf, this.perfTimes[row]);
+    this.perfTimesArg[row] = times;
+
+    // bar is only rebuilt if any displayed value changed (0.1 ms precision)
+    const key = this.perfBarKey[row];
+    let changed = false;
+    for (let i = 0; i < 4; i++) {
+      const v = times ? Math.round(times[this.PERF_KEYS[i]] * 10) : -2;
+      if (key[i] !== v) {
+        key[i] = v;
+        changed = true;
+      }
+    }
+    this.perfBarHtml[row] = changed ? this.generateMiniGraphBar(times) : undefined;
   }
 
   private readonly PERF_STAGES: [string, string][] = [
@@ -335,22 +367,23 @@ export class AardDebugUi {
   ];
 
   /**
-   * AardPerformanceData holds cumulative times (-1 = not measured). This converts them into per-stage durations.
+   * AardPerformanceData holds cumulative times (-1 = not measured). This converts them into per-stage durations,
+   * written into `out`.
    */
-  private getStageTimes(perf: AardPerformanceData): Record<string, number> | null {
+  private getStageTimes(perf: AardPerformanceData, out: Record<string, number>): Record<string, number> | null {
     if (!perf) {
       return null;
     }
 
-    const times: Record<string, number> = {};
     let total = 0;
-    for (const [stage] of this.PERF_STAGES) {
-      times[stage] = Math.max(perf[stage] - total, 0);
-      total += times[stage];
+    for (let i = 0; i < this.PERF_STAGES.length; i++) {
+      const stage = this.PERF_STAGES[i][0];
+      out[stage] = Math.max(perf[stage] - total, 0);
+      total += out[stage];
     }
-    times.total = total;
+    out.total = total;
 
-    return times;
+    return out;
   }
 
   private generateMiniGraphBar(times: Record<string, number> | null) {

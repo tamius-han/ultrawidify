@@ -116,24 +116,42 @@ export class AardDebugResults {
     ['scan', '#eacc54'],
   ];
 
+  // Last displayed values (in 0.1 ms) per row/stage, so strings are only built when something changes.
+  private readonly perfTextCache: Record<PerfRow, Int32Array> = {
+    current: new Int32Array(3).fill(-1),
+    average: new Int32Array(3).fill(-1),
+    low: new Int32Array(3).fill(-1),
+  };
+
+  /**
+   * `barHtml[row]` may be undefined if the bar hasn't changed. `times` objects are reused by the caller,
+   * so nothing here should keep a reference to them.
+   */
   updatePerformance(
-    barHtml: Record<PerfRow, string>,
+    barHtml: Record<PerfRow, string | undefined>,
     times: Record<PerfRow, Record<string, number> | null>,
     appendToGraph: boolean
   ) {
-    for (const row of PERF_ROWS) {
-      this.setHtml(this.elements.performance.bars[row], barHtml[row]);
+    for (let r = 0; r < PERF_ROWS.length; r++) {
+      const row = PERF_ROWS[r];
+      const rowTimes = times[row];
+      const cache = this.perfTextCache[row];
 
-      for (const [stage] of this.PERF_GRAPH_STAGES) {
-        const text = times[row] ? (times[row][stage] ?? 0).toFixed(1) : '×';
-        const el = this.elements.performance.times[row][stage] as HTMLElement;
-        if (el.textContent !== text) {
-          el.textContent = text;
+      if (barHtml[row] !== undefined) {
+        this.setHtml(this.elements.performance.bars[row], barHtml[row]);
+      }
+
+      for (let i = 0; i < this.PERF_GRAPH_STAGES.length; i++) {
+        const stage = this.PERF_GRAPH_STAGES[i][0];
+        const tenths = rowTimes ? Math.round((rowTimes[stage] ?? 0) * 10) : -2;
+        if (cache[i] !== tenths) {
+          cache[i] = tenths;
+          this.elements.performance.times[row][stage].textContent = rowTimes ? (tenths / 10).toFixed(1) : '×';
         }
       }
 
       if (appendToGraph) {
-        this.drawPerformanceGraph(this.elements.performance.graphs[row], times[row]);
+        this.drawPerformanceGraph(this.elements.performance.graphs[row], rowTimes);
       }
     }
   }
@@ -201,7 +219,9 @@ export class AardDebugResults {
 
     if (times) {
       let y = height;
-      for (const [stage, color] of this.PERF_GRAPH_STAGES) {
+      for (let i = 0; i < this.PERF_GRAPH_STAGES.length; i++) {
+        const stage = this.PERF_GRAPH_STAGES[i][0];
+        const color = this.PERF_GRAPH_STAGES[i][1];
         const stageHeight = Math.min(Math.ceil(times[stage] ?? 0), y);
         if (stageHeight <= 0) {
           continue;

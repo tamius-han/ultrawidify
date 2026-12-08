@@ -9,12 +9,12 @@ export interface AardPerformanceData {
 
 export class AardTimer {
   private static readonly SAMPLE_COUNT = 100;
+  private static readonly STAGES = ['draw', 'getImage', 'scan'] as const;
   private currentIndex: number = -1;
 
   private aardPerformanceDataBuffer: AardPerformanceData[];
 
   current: AardPerformanceData;
-  previous: AardPerformanceData;
   average: AardPerformanceData;
   // slowest sample out of the last SAMPLE_COUNT samples
   onePercentLow: AardPerformanceData;
@@ -25,7 +25,6 @@ export class AardTimer {
     // (this makes calculating averages impossible)
     this.aardPerformanceDataBuffer = JSON.parse(JSON.stringify(new Array<AardPerformanceData>(AardTimer.SAMPLE_COUNT).fill(this.getEmptyMeasurement())));
     this.current = this.aardPerformanceDataBuffer[0];
-    this.previous = undefined;
     this.onePercentLow = this.getEmptyMeasurement();
     this.average = this.getEmptyMeasurement();
   }
@@ -48,7 +47,6 @@ export class AardTimer {
   next() {
     // go to next buffer position;
     this.currentIndex = (this.currentIndex + 1) % this.aardPerformanceDataBuffer.length;
-    this.previous = this.current;
     this.clearMeasurement(this.currentIndex);
 
     // TODO: reset values
@@ -60,30 +58,40 @@ export class AardTimer {
    * (!== -1) count towards that stage's average; the 1% low is the slowest fully measured sample.
    */
   getAverage() {
-    const stages = ['draw', 'getImage', 'scan'] as const;
+    this.average.draw = 0;
+    this.average.getImage = 0;
+    this.average.scan = 0;
+    this.onePercentLow.draw = 0;
+    this.onePercentLow.getImage = 0;
+    this.onePercentLow.scan = 0;
 
-    for (const stage of stages) {
-      let sum = 0;
-      let count = 0;
+    for (let i = 0; i < this.aardPerformanceDataBuffer.length; i++) {;
 
-      for (const sample of this.aardPerformanceDataBuffer) {
-        if (sample[stage] !== -1) {
-          sum += sample[stage];
-          count++;
+      if (this.aardPerformanceDataBuffer[i].draw !== -1) {
+        this.average.draw += this.aardPerformanceDataBuffer[i].draw;
+
+        if (!this.onePercentLow.draw || this.aardPerformanceDataBuffer[i].draw > this.onePercentLow.draw) {
+          this.onePercentLow.draw = this.aardPerformanceDataBuffer[i].draw;
         }
       }
+      if (this.aardPerformanceDataBuffer[i].getImage !== -1) {
+        this.average.getImage += this.aardPerformanceDataBuffer[i].getImage;
 
-      this.average[stage] = count ? sum / count : -1;
-    }
+        if (!this.onePercentLow.getImage || this.aardPerformanceDataBuffer[i].getImage > this.onePercentLow.getImage) {
+          this.onePercentLow.getImage = this.aardPerformanceDataBuffer[i].getImage;
+        }
+      }
+      if (this.aardPerformanceDataBuffer[i].scan !== -1) {
+        this.average.scan += this.aardPerformanceDataBuffer[i].scan;
 
-    let worst: AardPerformanceData | undefined;
-    for (const sample of this.aardPerformanceDataBuffer) {
-      if (sample.scan !== -1 && sample.getImage !== -1 && sample.draw !== -1 && (!worst || sample.scan > worst.scan)) {
-        worst = sample;
+        if (!this.onePercentLow.scan || this.aardPerformanceDataBuffer[i].scan > this.onePercentLow.scan) {
+          this.onePercentLow.scan = this.aardPerformanceDataBuffer[i].scan;
+        }
       }
     }
-    for (const stage of stages) {
-      this.onePercentLow[stage] = worst ? worst[stage] : -1;
-    }
+
+    this.average.draw /= this.aardPerformanceDataBuffer.length;
+    this.average.getImage /= this.aardPerformanceDataBuffer.length;
+    this.average.scan /= this.aardPerformanceDataBuffer.length;
   }
 }
