@@ -94,12 +94,17 @@ export class GlCanvas {
   }
 
   constructor(options: GlCanvasOptions) {
-    this.canvas = document.createElement('canvas');
-    this.canvas.setAttribute('width', `${options.width}`);
-    this.canvas.setAttribute('height', `${options.height}`);
+    try {
+      this.canvas = document.createElement('canvas');
+      this.canvas.setAttribute('width', `${options.width}`);
+      this.canvas.setAttribute('height', `${options.height}`);
 
-    this.initContext(options);
-    this.initWebgl();
+      this.initContext(options);
+      this.initWebgl();
+    } catch (e) {
+      console.error(`[ultrawidify] Failed to initialize GL canvas:\n\n    canvas type:${this.type}\n    error:\n`, e);
+      throw e;
+    }
   }
 
   /**
@@ -177,6 +182,9 @@ export class GlCanvas {
         throw new Error('WebGL not supported');
       }
     }
+    if (!this.gl) {
+      throw new Error('Failed to initialize WebGL context');
+    }
     if(options.id) {
       this.canvas.setAttribute('id', options.id);
     }
@@ -231,15 +239,19 @@ export class GlCanvas {
     this.frameBuffer = new Uint8Array(this.frameBufferSize);
   }
 
-  protected loadShader(type, source) {
+  protected loadShader(type: number, source: string) {
     const shader = this.gl.createShader(type);
+    if (!shader) {
+      throw new Error('[ultrawidify] WebGL error: Failed to create shader');
+    }
+
     this.gl.shaderSource(shader, source);
     this.gl.compileShader(shader);
 
     // TODO: warn if shader failed to compile
     if (!this.gl.getShaderParameter(shader, this.gl.COMPILE_STATUS)) {
-      console.warn('DEBUG: Shader Compilation Error: ', type, this.gl.getShaderInfoLog(shader), '(cheat sheet: vertex shaders:', this.gl.VERTEX_SHADER, ')');
-      return null;
+      console.warn('[ultrawidify] Shader Compilation Error: ', type, this.gl.getShaderInfoLog(shader), '(cheat sheet: vertex shaders:', this.gl.VERTEX_SHADER, ')');
+      throw new Error('WebGL error: Shader failed to compile');
     }
 
     return shader;
@@ -263,8 +275,8 @@ export class GlCanvas {
 
     // TODO: maybe give a warning if program failed to initialize
     if (!this.gl.getProgramParameter(shaderProgram, this.gl.LINK_STATUS)) {
-      console.warn('DEBUG — FAILED TO LINK SHADER PROGRAM', this.gl.getProgramInfoLog(shaderProgram))
-      return null;
+      console.warn('[ultrawidify] FAILED TO LINK SHADER PROGRAM', this.gl.getProgramInfoLog(shaderProgram))
+      throw new Error('WebGL error: Shader program failed to link');
     }
 
     return shaderProgram;

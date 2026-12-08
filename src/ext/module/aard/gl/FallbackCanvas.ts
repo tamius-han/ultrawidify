@@ -5,7 +5,7 @@ export class FallbackCanvas extends GlCanvas {
   get type() {
     return 'legacy';
   }
-  context: CanvasRenderingContext2D;
+  context!: CanvasRenderingContext2D;
 
   constructor(options: GlCanvasOptions) {
     super(options);
@@ -21,7 +21,10 @@ export class FallbackCanvas extends GlCanvas {
   destroy() {  }
 
   protected initContext() {
-    this.context = this.canvas.getContext('2d', {desynchronized: true});
+    this.context = this.canvas.getContext('2d', {desynchronized: true})!;
+    if (this.context === null || this.context === undefined) {
+      throw new Error('Failed to initialize 2D context');
+    }
   }
 
   protected initWebgl() { }

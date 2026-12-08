@@ -106,6 +106,9 @@ export enum GlDebugType {
 }
 
 export class GlDebugCanvas extends GlCanvas {
+  get type() {
+    return 'webgl-debug';
+  }
 
   private debugColors = [
     0.1, 0.1, 0.35,    // 0 - black level sample
