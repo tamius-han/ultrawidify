@@ -866,7 +866,7 @@ export class Aard {
           }
 
           if (!this.validateOffsetChange()) {
-            this.testResults.flags.arStable = true;
+            this.testResults.flags.arStable = false;
             this.testResults.flags.arUnstable = true;
             break processUpdate;
           }
@@ -882,9 +882,6 @@ export class Aard {
           this.testResults.flags.cropInvalidated = true;
           this.testResults.aspectRatioInvalidReason = finalAr.toFixed(3);
         }
-        // }
-
-        // if we got "no letterbox" OR aspectRatioUpdated
       }
 
       if (this.canvasStore.debug) {
@@ -1354,7 +1351,7 @@ export class Aard {
     });
 
 
-    if (ssrRegions.top.uncertain || ssrRegions.bottom.uncertain) {
+    if (ssrRegions.top.imageUncertain || ssrRegions.bottom.imageUncertain) {
       this.testResults.aspectRatioUncertain = true;
     } else {
       this.testResults.aspectRatioUncertain = false;
@@ -1363,7 +1360,7 @@ export class Aard {
     // follow things up with testing for unexpected edges in dark frames, but only in situations
     // where subtitles are not detected
 
-    // -------------------------- firstSubtitle must be a thing     AND    first subtitle must be closer to the edge   AND ALSO  first image must not be default placeholder value
+    // -------------------- firstSubtitle must be a thing  AND    first subtitle must be closer to the edge       AND ALSO  first image must not be default placeholder value
     const hasTopSubtitle    =    ssrRegions.top.hasSubtitle && (ssrRegions.top.firstSubtitle < ssrRegions.top.firstImage || ssrRegions.top.firstImage < 0);
     const hasBottomSubtitle = ssrRegions.bottom.hasSubtitle && ssrRegions.bottom.firstSubtitle > ssrRegions.bottom.firstImage;
 
@@ -1393,12 +1390,6 @@ export class Aard {
       }
     }
 
-    // if (ssrRegions.top.subtitlesUnstable && ssrRegions.bottom.subtitlesUnstable) {
-    //   this.testResults.flags.subtitlesUncertain = true;
-    // } else {
-    //   this.testResults.flags.subtitlesUncertain = false;
-    // }
-
     // 1. updateLetterboxEdgeCandidates runs regardless of whether we detected subtitles or not.
     // 2. it's also not affected by whether subtitleDetected is set
     // 3. we actually need to only reset letterbox if subtitle is actually outside of the crop area
@@ -1410,8 +1401,8 @@ export class Aard {
 
     // We always check for subs, even if aspect ratio is uncertain.
     if (
-      (hasTopSubtitle  && !ssrRegions.top.subtitlesUnstable)
-      || (hasBottomSubtitle && !ssrRegions.bottom.subtitlesUnstable)
+      (hasTopSubtitle  && !ssrRegions.top.subtitlesUnstable && !ssrRegions.top.subtitleUncertain)
+      || (hasBottomSubtitle && !ssrRegions.bottom.subtitlesUnstable && !ssrRegions.bottom.subtitleUncertain)
     ) {
       this.testResults.flags.subtitlesConfirmed = true;
       this.testResults.flags.subtitlesUncertain = false;
