@@ -297,11 +297,6 @@ interface SettingsInterface {
   // -----------------------------------------
   // Settings for browser bug workarounds.
   mitigations?: {
-    zoomLimit?: {
-      enabled?: boolean,
-      fullscreenOnly?: boolean,
-      limit?: number,
-    }
   }
   // This object fulfills the same purpose as 'actions', but is written in less retarded and overly
   // complicated way. Hopefully it'll be easier to maintain it that way.

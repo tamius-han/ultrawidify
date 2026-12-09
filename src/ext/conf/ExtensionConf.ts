@@ -223,16 +223,8 @@ const ExtensionConf: SettingsInterface = {
     invertZoom: false,
     zoomSensitivity: 1,
   },
-  mitigations: {
-    zoomLimit: {
-      enabled: true,
-      limit: 0.997,
-      fullscreenOnly: true
-    }
-  },
   whatsNewChecked: true,
   newFeatureTracker: {
-    'uw6.ui-popup': {show: 10}
   },
   // -----------------------------------------
   //       ::: SITE CONFIGURATION :::
