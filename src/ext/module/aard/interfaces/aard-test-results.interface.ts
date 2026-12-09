@@ -153,7 +153,6 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
 
           subtitleConfirmations: 0,
           hasSubtitle: false,
-          subtitleUncertain: false,
           subtitlesUnstable: false,
 
           stability: {
@@ -182,7 +181,6 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
 
           imageUncertain: false,
           hasSubtitle: false,
-          subtitleUncertain: false,
           subtitlesUnstable: false,
 
           stability: {
@@ -289,7 +287,6 @@ export function resetSubtitleScanRegion(region: AardTestResult_SubtitleRegion) {
 
   region.imageUncertain = false;
   region.hasSubtitle = false;
-  region.subtitleUncertain = true;   // gets set to 'true' when hasSubtitle is false, but not by default
   region.subtitlesUnstable = false;
 }
 

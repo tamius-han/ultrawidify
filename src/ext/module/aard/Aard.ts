@@ -1401,7 +1401,7 @@ export class Aard {
 
     // We always check for subs, even if aspect ratio is uncertain.
     if (
-      (hasTopSubtitle  && !ssrRegions.top.subtitlesUnstable && !ssrRegions.top.subtitleUncertain)
+      (hasTopSubtitle  && !ssrRegions.top.subtitlesUnstable)
       || (hasBottomSubtitle && !ssrRegions.bottom.subtitlesUnstable && !ssrRegions.bottom.subtitleUncertain)
     ) {
       this.testResults.flags.subtitlesConfirmed = true;
@@ -2166,8 +2166,13 @@ export class Aard {
       scanSpacing = scanSpacing / 2;
     }
 
-    // stability test can set subtitle scan uncertainty to true, but not the other way around
-    if (!results.imageUncertain && this.settings.active.aard.subtitles.stability.confirmationScans > 1) {
+    // if we detected subtitles, we make sure that we are _really_ detecting subtitles and not just
+    // some one-off anomaly. Reminder: we are putting last _n_ lines from last _m_ scans into the
+    // so-called stability buffer. Here, we check that each of _n_ lines didn't change between the
+    // last _m_ scans. If lines don't change between the scans, we confirm the subtitle.
+    // We can do this because subtitles don't really change much from frame to frame.
+    results.subtitlesUnstable = false;
+    if (results.hasSubtitle && this.settings.active.aard.subtitles.stability.confirmationScans > 1) {
       const counterIndexOffset = results.stability.lineSize - 1;
       let lineOffset: number, segmentOffset: number;
       let phaseChangeCount: number;
@@ -2206,7 +2211,6 @@ export class Aard {
         }
       }
     }
-    results.subtitlesUnstable = false;
   }
 
 
