@@ -4,4 +4,5 @@ export enum AardUncertainReason {
   TopAndBottomRowMismatch = 3,
   InvalidImageDetection = 4,
   AspectRatioTooWide = 5,
+  OnlyOneEdgeChanged,
 }

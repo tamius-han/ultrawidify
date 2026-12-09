@@ -104,6 +104,8 @@ export interface AardTestResults {
     deltaIndex: number,
     ratioIndex: number,
     timeDuration: NodeJS.Timeout,
+    lastAppliedFrontOffset: number,
+    lastAppliedBackOffset: number,
   },
   aspectRatioUncertainReason?: AardUncertainReason,
   aspectRatioInvalidReason?: string,
@@ -232,6 +234,8 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
       deltas: new Array<number>(+settings.stability.deltaSampleCount).fill(0),
       ratios: new Array<number>(+settings.stability.arSampleCount).fill(0),
       timeDuration: undefined,
+      lastAppliedFrontOffset: 0,
+      lastAppliedBackOffset: 0,
     },
 
     flags: {

@@ -791,8 +791,8 @@ export class Aard {
             // we also don't care about whether last AR exists or not for this strategy
             if (arConf.stability.confirmationStrategy === ArConfirmationStrategy.TimeDuration) {
 
-              // only clear and set timeout if finalAr is different than currentAr
-              if (!equalish(finalAr, lastAr, ratioTolerance)) {
+              // only clear and set timeout if finalAr is different than currentAr.
+              if (!equalish(finalAr, lastAr, ratioTolerance) && this.validateOffsetChange()) {
                 clearTimeout(this.testResults.stability.timeDuration);
 
                 this.testResults.stability.timeDuration = setTimeout(
@@ -863,6 +863,12 @@ export class Aard {
               this.testResults.flags.arDeltaStable = true;
               this.testResults.flags.arUnstable = false;
             }
+          }
+
+          if (!this.validateOffsetChange()) {
+            this.testResults.flags.arStable = true;
+            this.testResults.flags.arUnstable = true;
+            break processUpdate;
           }
 
           this.testResults.flags.arStable = true;
@@ -1250,6 +1256,44 @@ export class Aard {
     }
 
     return true;
+  }
+
+  /**
+   * Last sanity check before we allow aspect ratio to change.
+   * We reject all changes where one edge changed position and the other one didn't.
+   * We have a small tolerance in cases where offsets changed by a pixel
+   * @returns
+   */
+  private validateOffsetChange() {
+    const topEqualish = equalish(
+      this.testResults.subtitleScan.regions.top.firstImage,
+      this.testResults.stability.lastAppliedFrontOffset,
+      1
+    );
+    const bottomEqualish = equalish(
+      this.testResults.subtitleScan.regions.bottom.firstImage,
+      this.testResults.stability.lastAppliedBackOffset,
+      1
+    );
+
+    if (
+      topEqualish
+      && bottomEqualish
+    ) {
+      return true;  // if AR is maintained, we let things through
+    }
+    if (
+      !topEqualish
+      && !bottomEqualish
+    ) {
+      this.testResults.stability.lastAppliedFrontOffset = this.testResults.subtitleScan.regions.top.firstImage;
+      this.testResults.stability.lastAppliedBackOffset = this.testResults.subtitleScan.regions.bottom.firstImage;
+      return true;
+    }
+
+    this.testResults.aspectRatioUncertain = true;
+    this.testResults.aspectRatioUncertainReason = AardUncertainReason.OnlyOneEdgeChanged;
+    return false;
   }
 
   /**
@@ -2180,6 +2224,10 @@ export class Aard {
    * Updates aspect ratio if new aspect ratio is different enough from the old one
    */
   private updateAspectRatio(ar: number, options?: {uncertainDetection?: boolean, forceReset?: boolean}) {
+    if (options?.forceReset) {
+      this.testResults.stability.lastAppliedFrontOffset = 0;
+      this.testResults.stability.lastAppliedBackOffset = 0;
+    }
     // Calculate difference between two ratios
 
     // We need to detect updates even if subtitles are detected — we just don't trigger
