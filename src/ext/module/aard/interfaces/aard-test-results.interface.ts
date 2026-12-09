@@ -10,12 +10,13 @@ export interface AardTestResult_SubtitleRegion {
   firstImage: number,
   lastImage: number,
 
-  subtitleConfirmations: number,
+  imageUncertain: boolean,
 
-  uncertain: boolean,
   hasSubtitle: boolean,
   subtitleUncertain: boolean,
   subtitlesUnstable: boolean,
+  subtitleConfirmations: number,  // how many times was subtitle detected in the region
+
 
   // NOTE: nothing in stability resets between runs, as there should
   // be no meaningful difference between running on stale data and running
@@ -85,9 +86,6 @@ export interface AardTestResults {
     subtitleHigh: number,
   },
   subtitleScan: {
-    top: number,
-    bottom: number,
-
     regions: {
       top: AardTestResult_SubtitleRegion,
       bottom: AardTestResult_SubtitleRegion
@@ -143,9 +141,6 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
     aspectRatioUncertain: false,
     subtitleDetected: false,
     subtitleScan: {
-      top: -1,
-      bottom: -1,
-
       regions: {
         top: {
           firstBlank: -1,
@@ -154,10 +149,9 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
           lastSubtitle: -1,
           firstImage: -1,
           lastImage: -1,
+          imageUncertain: false,
 
           subtitleConfirmations: 0,
-
-          uncertain: false,
           hasSubtitle: false,
           subtitleUncertain: false,
           subtitlesUnstable: false,
@@ -186,7 +180,7 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
 
           subtitleConfirmations: 0,
 
-          uncertain: false,
+          imageUncertain: false,
           hasSubtitle: false,
           subtitleUncertain: false,
           subtitlesUnstable: false,
@@ -293,16 +287,13 @@ export function resetSubtitleScanRegion(region: AardTestResult_SubtitleRegion) {
   region.lastImage = -1;
   region.subtitleConfirmations = 0;
 
-  region.uncertain = false;
+  region.imageUncertain = false;
   region.hasSubtitle = false;
   region.subtitleUncertain = true;   // gets set to 'true' when hasSubtitle is false, but not by default
   region.subtitlesUnstable = false;
 }
 
 export function resetSubtitleScanResults(results: AardTestResults): void {
-  results.subtitleScan.top = -1;
-  results.subtitleScan.bottom = -1;
-
   resetSubtitleScanRegion(results.subtitleScan.regions.top);
   resetSubtitleScanRegion(results.subtitleScan.regions.bottom);
 }

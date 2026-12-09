@@ -1363,23 +1363,25 @@ export class Aard {
     // follow things up with testing for unexpected edges in dark frames, but only in situations
     // where subtitles are not detected
 
-    // -------------------------- firstSubtitle must be a thing     AND    first subtitle must be closer to the edge
-    const hasTopSubtitle    =    ssrRegions.top.firstSubtitle !== -1 && ssrRegions.top.firstSubtitle < ssrRegions.top.firstImage;
-    const hasBottomSubtitle = ssrRegions.bottom.firstSubtitle !== -1 && ssrRegions.bottom.firstSubtitle > ssrRegions.bottom.firstImage;
+    // -------------------------- firstSubtitle must be a thing     AND    first subtitle must be closer to the edge   AND ALSO  first image must not be default placeholder value
+    const hasTopSubtitle    =    ssrRegions.top.hasSubtitle && (ssrRegions.top.firstSubtitle < ssrRegions.top.firstImage || ssrRegions.top.firstImage < 0);
+    const hasBottomSubtitle = ssrRegions.bottom.hasSubtitle && ssrRegions.bottom.firstSubtitle > ssrRegions.bottom.firstImage;
 
     // if we detected subtitles on something that isn't letterbox, then it's very likely that we're
     // looking at an unreliable result (note that this is merely a conjecture that hasn't been proven)
     if (this.testResults.letterboxOrientation !== LetterboxOrientation.Letterbox && (hasTopSubtitle || hasBottomSubtitle)) {
       this.testResults.aspectRatioUncertain = true;
+      this.testResults.aspectRatioUncertainReason = AardUncertainReason.SubtitlesDetectedWhileNotLetterboxed;
     }
 
+
     if (!this.testResults.aspectRatioUncertain) {
-      const topValid = hasTopSubtitle || this.validateEdges(
+      const topValid = this.validateEdges(
         ssrRegions.top,
         lineWidth,
         scanConf.refiningScanSpacing
       );
-      const bottomValid = hasBottomSubtitle || this.validateEdges(
+      const bottomValid = this.validateEdges(
         ssrRegions.bottom,
         lineWidth,
         scanConf.refiningScanSpacing
@@ -1387,6 +1389,7 @@ export class Aard {
 
       if (!topValid || !bottomValid) {
         this.testResults.aspectRatioUncertain = true;
+        this.testResults.aspectRatioUncertainReason = AardUncertainReason.EdgeNotValid;
       }
     }
 
@@ -1405,38 +1408,33 @@ export class Aard {
       ssrRegions.bottom.firstImage
     );
 
+    // We always check for subs, even if aspect ratio is uncertain.
+    if (
+      (hasTopSubtitle  && !ssrRegions.top.subtitlesUnstable)
+      || (hasBottomSubtitle && !ssrRegions.bottom.subtitlesUnstable)
+    ) {
+      this.testResults.flags.subtitlesConfirmed = true;
+      this.testResults.flags.subtitlesUncertain = false;
+      this.testResults.flags.noSubtitles = false;
 
-    // We only check for subtitles when in letterbox and when aspect ratio is not uncertain.
-    // if we detected subtitles in pillarbox, aspectRatioUncertain is already set
-    if (!this.testResults.aspectRatioUncertain) {
-      // subs statistics are processed always, regardless of whether we're resetting AR on subtitles or not
-      if (
-        (hasTopSubtitle  && !ssrRegions.top.subtitlesUnstable)
-        || (hasBottomSubtitle && !ssrRegions.bottom.subtitlesUnstable)
-      ) {
-        this.testResults.flags.subtitlesConfirmed = true;
-        this.testResults.flags.subtitlesUncertain = false;
-        this.testResults.flags.noSubtitles = false;
+      // we only reset letterbox if letters are outside the video area, otherwise we risk
+      // getting whacked by credits, ppt youtubers, and other shit like that
+      const borderTop = this.testResults.activeLetterbox.width;
+      const borderBottom = lineCount - this.testResults.activeLetterbox.width;
+      const actionableSubsTop = hasTopSubtitle && ssrRegions.top.firstSubtitle < borderTop;
+      const actionableSubsBottom = hasBottomSubtitle && ssrRegions.bottom.firstSubtitle > borderBottom;
 
-        // we only reset letterbox if letters are outside the video area, otherwise we risk
-        // getting whacked by credits, ppt youtubers, and other shit like that
-        const borderTop = this.testResults.activeLetterbox.width;
-        const borderBottom = lineCount - this.testResults.activeLetterbox.width;
-        const actionableSubsTop = hasTopSubtitle && ssrRegions.top.firstSubtitle < borderTop;
-        const actionableSubsBottom = hasBottomSubtitle && ssrRegions.bottom.firstSubtitle > borderBottom;
-
-        if (actionableSubsTop || actionableSubsBottom) {
-          this.testResults.subtitleDetected = true;
-        }
-      } else if (hasTopSubtitle || hasBottomSubtitle) {
-        this.testResults.flags.noSubtitles = false;
-        this.testResults.flags.subtitlesConfirmed = false;
-        this.testResults.flags.subtitlesUncertain = true;
-      } else {
-        this.testResults.flags.noSubtitles = true;
-        this.testResults.flags.subtitlesConfirmed = false;
-        this.testResults.flags.subtitlesUncertain = false;
+      if (actionableSubsTop || actionableSubsBottom) {
+        this.testResults.subtitleDetected = true;
       }
+    } else if (hasTopSubtitle || hasBottomSubtitle) {
+      this.testResults.flags.noSubtitles = false;
+      this.testResults.flags.subtitlesConfirmed = false;
+      this.testResults.flags.subtitlesUncertain = true;
+    } else {
+      this.testResults.flags.noSubtitles = true;
+      this.testResults.flags.subtitlesConfirmed = false;
+      this.testResults.flags.subtitlesUncertain = false;
     }
 
     this.timer.current.scan = performance.now() - this.timer.current.start;
@@ -1458,7 +1456,7 @@ export class Aard {
     scanSpacing: number,
     results: AardTestResult_SubtitleRegion,
   ) {
-    results.uncertain = false;
+    results.imageUncertain = false;
 
     // setup shortcuts to global variables
     const mem = this.mem.subtitleScan;
@@ -1549,7 +1547,7 @@ export class Aard {
       // the chances of finding a valid aspect ratio this far in wouldn't be particularly high.
       if (++outerIteration > h) {
         // console.warn('[ultrawidify|aard::subtitleScanRegionLinear] — scan got stuck in an infinite loop. This shouldn\'t happen.');
-        results.uncertain = true;
+        results.imageUncertain = true;
         break outerLoop;
       }
 
@@ -1583,6 +1581,7 @@ export class Aard {
       let phase: AardSubtitlePhase = AardSubtitlePhase.Uninitialized;
       let lastPhase: AardSubtitlePhase = AardSubtitlePhase.Uninitialized;
       let last2Phase: AardSubtitlePhase = AardSubtitlePhase.Uninitialized;
+
       lineScan:
       while (rowStart < rowEnd) {
         // we increment at the start, so we don't have to worry about forgetting to increment
@@ -2031,7 +2030,7 @@ export class Aard {
               susScans++;
 
               if (susScans >= 2) {
-                results.uncertain = true;
+                results.imageUncertain = true;
                 break outerLoop;
               }
             }
@@ -2046,7 +2045,7 @@ export class Aard {
       // stop the search for "likely image" prematurely.
       if (likelyImage) {
         if (finalRun) {
-          results.uncertain = true;
+          results.imageUncertain = true;
           break outerLoop;
         }
 
@@ -2067,7 +2066,7 @@ export class Aard {
                 continue outerLoop;
               } else {
                 if (results.firstSubtitle !== -1 && this.mem.imageCertaintyCache[parRow] <= 0.5 * imageCertaintyScore) {
-                  results.uncertain = true;
+                  results.imageUncertain = true;
                   break outerLoop;
                 }
               }
@@ -2084,7 +2083,7 @@ export class Aard {
                 continue outerLoop;
               } else {
                 if (results.firstSubtitle !== -1 && this.mem.imageCertaintyCache[parRow] <= 0.5 * imageCertaintyScore) {
-                  results.uncertain = true;
+                  results.imageUncertain = true;
                   break outerLoop;
                 }
               }
@@ -2099,7 +2098,7 @@ export class Aard {
       // at least 50% of the final candidate's image certainty score.
       if (finalRun) {
         if (results.firstImage !== -1 && this.mem.imageCertaintyCache[results.firstImage] < imageCertaintyScore * 2) {
-          results.uncertain = true;
+          results.imageUncertain = true;
         }
 
         break outerLoop;
@@ -2177,7 +2176,7 @@ export class Aard {
     }
 
     // stability test can set subtitle scan uncertainty to true, but not the other way around
-    if (!results.uncertain && this.settings.active.aard.subtitles.stability.confirmationScans > 1) {
+    if (!results.imageUncertain && this.settings.active.aard.subtitles.stability.confirmationScans > 1) {
       const counterIndexOffset = results.stability.lineSize - 1;
       let lineOffset: number, segmentOffset: number;
       let phaseChangeCount: number;
