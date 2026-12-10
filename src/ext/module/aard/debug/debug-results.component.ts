@@ -101,6 +101,9 @@ export class AardDebugResults {
         ratioHistory: this.element.querySelector('#uw-aard-ar-stability-ratio-history') as HTMLElement,
         ratioHistoryLength: this.element.querySelector('#uw-aard-ar-stability-ratio-history-length') as HTMLElement,
         ratioHistoryHistoryLengthSetting: this.element.querySelector('#uw-aard-ar-stability-ratio-history-history-length-setting') as HTMLElement,
+        deltaHistory: this.element.querySelector('#uw-aard-ar-stability-delta-history') as HTMLElement,
+        deltaHistoryLength: this.element.querySelector('#uw-aard-ar-stability-delta-history-length') as HTMLElement,
+        deltaHistoryHistoryLengthSetting: this.element.querySelector('#uw-aard-ar-stability-delta-history-history-length-setting') as HTMLElement,
       }
     };
   }
@@ -458,6 +461,10 @@ export class AardDebugResults {
     this.setHtml(this.elements.arStability.ratioHistoryHistoryLengthSetting, `${settings.stability.arSampleCount}`);
     this.setHtml(this.elements.arStability.ratioHistoryLength, `${results.stability.ratios.length}`);
     this.setHtml(this.elements.arStability.ratioHistory, results.stability.ratios.map(r => r.toFixed(3)).join(' &middot; '));
+
+    this.setHtml(this.elements.arStability.deltaHistoryHistoryLengthSetting, `${settings.stability.deltaSampleCount}`);
+    this.setHtml(this.elements.arStability.deltaHistoryLength, `${results.stability.deltas.length}`);
+    this.setHtml(this.elements.arStability.deltaHistory, results.stability.deltas.map(r => r.toFixed(3)).join(' &middot; '));
   }
 
   buildSSRStabilityTable(
