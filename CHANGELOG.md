@@ -2,7 +2,16 @@
 
 ## v7.x
 
-### v7.2.3
+### v7.1.4
+
+* Frames are now analyzed even when windowboxing is detected. If subtitles are detected, subtitles are handled accordingly. If detected aspect ratio implies letterbox/pillarbox has shrunk, aspect ratio is reset.
+* Letterbox detection now verifies whether detection is a legitimate horizontal/vertical edge, and rejects detection if it's not
+* Limited the range of aspect ratios that are considered valid. Everything outside the 0.42-4.2 range is treated as uncertain detection.
+  (While numbers are nice and nerd-friendly, they are somewhat rooted in reality. 0.42 is slightly narrower than 9:21 (vertical). 
+  4.2 is slightly wider than the widest movie ever filmed (Napoleon, 1927; filmed in 4.00:1), though the widest legitimate media I personally
+  encountered only clocks in at 3.77:1 (Laibach - The Whistleblowers))
+
+### v7.1.3
 
 * Preserve video alignment and manual pan when changing aspect ratio.
 * Fix the issue where video alignment options would sometimes move video off-screen

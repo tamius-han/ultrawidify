@@ -1,11 +1,22 @@
 <template>
   <p class="mb-4">Full changelog for older versions <a href="https://github.com/tamius-han/ultrawidify/blob/master/CHANGELOG.md" target="_blank">is available here</a>.</p>
 
-  <p>Changes in version <b class="font-semibold text-primary-400">7.1.3</b>:</p>
+  <p>Changes in version <b class="font-semibold text-primary-400">7.1.4</b>:</p>
   <ul>
-    <li>Fixed the issue where default alignment options wouldn't be respected, and where alignment options would get reset with every aspect ratio change.</li>
-    <li>Fixed the issue where sometimes, using alignment options would move video off-screen.</li>
-    <li>Fixed videoFit command migrations, but for real this time.</li>
+    <li>
+      Frames are now analyzed even when windowboxing is detected.
+      If subtitles are detected, subtitles are handled accordingly.
+      If detected aspect ratio implies letterbox/pillarbox has shrunk, aspect ratio is reset.
+    </li>
+    <li>
+      Letterbox detection now verifies whether detection is a legitimate horizontal/vertical edge, and rejects detection if it's not
+    </li>
+    <li>
+      Limited the range of aspect ratios that are considered valid. Everything outside the 0.42-4.2 range is treated as uncertain detection.
+      (While numbers are nice and nerd-friendly, they are somewhat rooted in reality. 0.42 is slightly narrower than 9:21 (vertical).
+      4.2 is slightly wider than the widest movie ever filmed (Napoleon, 1927; filmed in 4.00:1), though the widest legitimate media I personally
+      encountered only clocks in at 3.77:1 (Laibach - The Whistleblowers))
+    </li>
   </ul>
 </template>
 <script>
