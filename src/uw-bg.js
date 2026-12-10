@@ -28,13 +28,10 @@ const isSemverLess = (a, b) => {
 
 // add update listener
 chrome.runtime.onInstalled.addListener(async (details) => {
-  const lastVersionStorage = await chrome.storage.local.get('uw-last-updated-version');
-  const lastVersion = lastVersionStorage['uw-last-updated-version'] || '0.0.0';
-  const currentVersion = chrome.runtime.getManifest().version;
+  const lastVersion = details.previousVersion ?? '0.0.0';
 
   let showUpdatePage = false;
   if (
-    !lastVersion ||
     isSemverLess(lastVersion, '7.0.0')  // show update page if last version is less than this
   ) {
     showUpdatePage = true;
@@ -51,8 +48,6 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   } else {
     return; // "chrome_update", "shared_module_update"
   }
-
-  chrome.storage.local.set({'uw-last-updated-version': currentVersion});
 
   if (showUpdatePage) {
     chrome.tabs.create({
