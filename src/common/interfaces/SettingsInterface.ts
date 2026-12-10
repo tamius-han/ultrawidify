@@ -123,6 +123,10 @@ export interface AardSettings {
     }
   },
 
+  scan: {
+    scanLinesAfterFirstNonDark: number, // after detecting a non-black pixel, image or subtitle must appear within this many scan lines
+  }
+
   limits: {
     minAr: number,
     maxAr: number,

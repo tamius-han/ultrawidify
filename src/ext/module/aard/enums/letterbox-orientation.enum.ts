@@ -3,5 +3,5 @@ export enum LetterboxOrientation {
   NotLetterbox = 0,
   Letterbox = 1,
   Pillarbox = 2,
-  Both = 3
+  Windowbox = 3
 }

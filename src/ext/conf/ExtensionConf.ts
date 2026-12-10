@@ -39,6 +39,10 @@ const ExtensionConf: SettingsInterface = {
       pillarboxLimit: 8
     },
 
+    scan: {
+      scanLinesAfterFirstNonDark: 16,
+    },
+
     stability: {
       confirmationStrategy: ArConfirmationStrategy.ConsecutiveScans,
       arSampleCount: 3, // we need to detect aspect ratio on this many consecutive scans before applying

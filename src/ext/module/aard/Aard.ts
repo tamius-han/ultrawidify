@@ -520,14 +520,18 @@ export class Aard {
   }
   //#endregion
 
-
   private updateStabilityData() {
     if (this.testResults.letterboxOrientation === LetterboxOrientation.NotLetterbox) {
       this.testResults.detectedAr = this.defaultAr!;
-    } else if (this.testResults.letterboxOrientation === LetterboxOrientation.Both) {
+    } else if (this.testResults.letterboxOrientation === LetterboxOrientation.Windowbox) {
       this.testResults.detectedAr = 0;
     } else {
       this.testResults.detectedAr = this.getAr();
+
+      if (! Number.isFinite(this.testResults.detectedAr)) {
+        this.testResults.detectedAr = 0;
+        this.testResults.aspectRatioUncertain = true;
+      }
     }
 
     if (this.testResults.detectedAr > this.settings.active.aard.limits.maxAr || this.testResults.detectedAr < this.settings.active.aard.limits.minAr) {
@@ -539,7 +543,9 @@ export class Aard {
     this.testResults.stability.ratioIndex = (this.testResults.stability.ratioIndex + 1) % this.testResults.stability.ratios.length;
     this.testResults.stability.ratios[this.testResults.stability.ratioIndex] = this.testResults.detectedAr;
 
-    const delta = Math.abs(this.testResults.detectedAr - lastAr);
+    // delta direction is important!
+    const delta = this.testResults.detectedAr - lastAr;
+
     this.testResults.stability.deltas[this.testResults.stability.deltaIndex] = delta;
     this.testResults.stability.deltaIndex = (this.testResults.stability.deltaIndex + 1) % this.testResults.stability.deltas.length;
   }
@@ -651,16 +657,19 @@ export class Aard {
           break scanFrame;
         }
 
-        // If we detect both letterbox and pillarbox, we keep things as they are but avoid scanning further
-        if (this.testResults.letterboxOrientation === LetterboxOrientation.Both) {
-          this.testResults.lastStage = 1;
-
+        // If we detect both letterbox and pillarbox, we set the flag but continue scanning.
+        // Windowboxed content could still contain content that invalidates currently detected aspect ratio.
+        if (this.testResults.letterboxOrientation === LetterboxOrientation.Windowbox) {
           this.testResults.flags.doubleLetterbox = true;
-          break scanFrame;
         }
 
-        // "subtitle scan" runs
-        if (this.testResults.letterboxOrientation === LetterboxOrientation.Letterbox) {
+        // "subtitle scan" runs. When winddowboxed, we run subtitle scan according to the last detected
+        // non-windowboxed pillarbox orientation
+        const orientation = this.testResults.letterboxOrientation !== LetterboxOrientation.Windowbox ?
+            this.testResults.letterboxOrientation
+            : this.testResults.activeLetterbox.orientation;
+
+        if (orientation === LetterboxOrientation.Letterbox) {
           this.analyzeImage(
             imageData,
             arConf.canvasDimensions.sampleCanvas.width,
@@ -669,7 +678,7 @@ export class Aard {
           );
         }
 
-        if (this.testResults.letterboxOrientation === LetterboxOrientation.Pillarbox) {
+        if (orientation === LetterboxOrientation.Pillarbox) {
           this.analyzeImage(
             imageData,
             arConf.canvasDimensions.sampleCanvas.height,
@@ -677,7 +686,6 @@ export class Aard {
             false,
           );
         }
-
       }
 
       // Note that subtitle check should reset aspect ratio outright, regardless of what other tests revealed.
@@ -710,29 +718,16 @@ export class Aard {
           this.testResults.flags.noLetterbox = true;
           clearTimeout(this.testResults.stability.timeDuration);
 
-          // we also add the current aspect ratio to the stability ratios buffer to reduce chances of single-frame corrections that
-          // are caused by stale data in the stability buffer
-          this.testResults.stability.ratioIndex = (this.testResults.stability.ratioIndex + 1) % this.testResults.stability.ratios.length;
-          this.testResults.stability.ratios[this.testResults.stability.ratioIndex] = this.defaultAr!;
-
           break processUpdate;
         }
 
-        // keep as-is if both letterbox & pillarbox are present
-        if (this.testResults.letterboxOrientation === LetterboxOrientation.Both) {
-          this.testResults.flags.doubleLetterbox = true;
-          clearTimeout(this.testResults.stability.timeDuration);
-
-          // contribute to the uncertainty of subsequent scans by setting invalid aspect ratio
-          this.testResults.stability.ratioIndex = (this.testResults.stability.ratioIndex + 1) % this.testResults.stability.ratios.length;
-          this.testResults.stability.ratios[this.testResults.stability.ratioIndex] = 0;
-          break processUpdate;
-        }
-
+        // We check for subtitles before we check for windowboxing, because subtitle invalidations happen
         // if we detected subtitles and settings call for AR reset when subtitles are
         // active, process that.
+        // In window-boxed content, we don't need to look for subtitlesConfirmed flag.
         if (
-          this.testResults.flags.subtitlesConfirmed && arConf.subtitles.subtitleCropMode !== AardSubtitleCropMode.IgnoreSubtitles
+          this.testResults.flags.subtitlesConfirmed
+          && arConf.subtitles.subtitleCropMode !== AardSubtitleCropMode.IgnoreSubtitles
         ) {
           if (arConf.subtitles.subtitleCropMode === AardSubtitleCropMode.ResetAR) {
             this.updateAspectRatio(this.defaultAr!, {forceReset: true});
@@ -752,10 +747,29 @@ export class Aard {
 
           clearTimeout(this.testResults.stability.timeDuration);
 
-          // we also add the current aspect ratio to the stability ratios buffer to reduce chances of single-frame corrections that
-          // are caused by stale data in the stability buffer
-          this.testResults.stability.ratioIndex = (this.testResults.stability.ratioIndex + 1) % this.testResults.stability.ratios.length;
-          this.testResults.stability.ratios[this.testResults.stability.ratioIndex] = this.defaultAr!;
+          break processUpdate;
+        }
+
+        // for windowboxing, we keep things as they are, unless scan results detect subtitles
+        // or first image in an area that the previous aspect ratio would crop.
+        if (this.testResults.letterboxOrientation === LetterboxOrientation.Windowbox) {
+
+          // let's see if we require invalidations:
+          if ((
+              this.testResults.subtitleScan.regions.top.firstImage !== -1
+              && this.testResults.subtitleScan.regions.top.firstImage < this.testResults.stability.lastAppliedFrontOffset - 2
+            ) || this.testResults.subtitleScan.regions.bottom.firstImage > this.testResults.stability.lastAppliedBackOffset + 2
+          ) {
+            this.updateAspectRatio(this.defaultAr!, {forceReset: true});
+            this.testResults.activeLetterbox.width = 0;
+            this.testResults.activeLetterbox.offset = 0;
+            this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
+            this.timers.pauseUntil = Date.now() + arConf.subtitles.resumeAfter;
+            this.testResults.flags.cropInvalidated = true;
+          }
+
+          this.testResults.flags.doubleLetterbox = true;
+          clearTimeout(this.testResults.stability.timeDuration);
 
           break processUpdate;
         }
@@ -765,13 +779,8 @@ export class Aard {
           this.testResults.aspectRatioUncertain
           || this.testResults.flags.subtitlesUncertain
         ) {
-
           this.testResults.flags.cropMaintaining = true;
 
-          // we also add the current aspect ratio to the stability ratios buffer to reduce chances of single-frame corrections that
-          // are caused by stale data in the stability buffer
-          this.testResults.stability.ratioIndex = (this.testResults.stability.ratioIndex + 1) % this.testResults.stability.ratios.length;
-          this.testResults.stability.ratios[this.testResults.stability.ratioIndex] = this.defaultAr!;
           break processUpdate;
         }
 
@@ -830,7 +839,6 @@ export class Aard {
                   if (!arConf.stability.applyOnStableDelta) {
                     this.testResults.flags.cropMaintaining = true;
                     this.testResults.flags.arUnstable = true;
-
                     this.testResults.flags.arStable = false;
                     break processUpdate;
                   }
@@ -844,7 +852,7 @@ export class Aard {
               arConf.stability.confirmationStrategy === ArConfirmationStrategy.StableDelta
               || (!stable && arConf.stability.applyOnStableDelta)
             ) {
-              const deltaTolerance = this.testResults.stability.deltas[this.testResults.stability.deltaIndex] * arConf.stability.deltaTolerance;
+              const deltaTolerance = Math.abs(this.testResults.stability.deltas[this.testResults.stability.deltaIndex] * arConf.stability.deltaTolerance);
               for (let i = 1; i < this.testResults.stability.deltas.length; i++) {
                 if (
                   !equalish(
@@ -1144,7 +1152,7 @@ export class Aard {
 
     // determine result
     if (letterbox && pillarbox) {
-      this.testResults.letterboxOrientation = LetterboxOrientation.Both;
+      this.testResults.letterboxOrientation = LetterboxOrientation.Windowbox;
     } else if (letterbox) {
       this.testResults.letterboxOrientation = LetterboxOrientation.Letterbox;
       this.testResults.lastValidLetterboxOrientation = LetterboxOrientation.Letterbox;
@@ -1300,7 +1308,7 @@ export class Aard {
    * @param lineCount  number of lines in the image
    * @returns
    */
-   private analyzeImage(imageData: Uint8Array, lineWidth: number, lineCount: number, skipAdvancedScan: boolean) {
+  private analyzeImage(imageData: Uint8Array, lineWidth: number, lineCount: number, skipAdvancedScan: boolean) {
     const scanConf = this.settings.active.aard.subtitles;
 
     this.testResults.subtitleDetected = false;
@@ -1310,6 +1318,7 @@ export class Aard {
     const halfHeight = Math.floor(lineCount / 2);
 
     resetSubtitleScanResults(this.testResults);
+    clearImageCertaintyCache(this.mem);
 
     // it doesn't matter whether subtitle stability checks run on the first frame,
     // which means we can increment interval frame before doing anything.
@@ -1328,7 +1337,6 @@ export class Aard {
       ssrRegions.bottom.stability.intervalFrame = 0;
     }
 
-    clearImageCertaintyCache(this.mem);
     this.analyzeRegionIterative({
       imageData,
       lineWidth,
@@ -1339,7 +1347,6 @@ export class Aard {
       results: ssrRegions.top,
     });
 
-    clearImageCertaintyCache(this.mem);
     this.analyzeRegionIterative({
       imageData,
       lineWidth,
@@ -1349,7 +1356,6 @@ export class Aard {
       scanSpacing: -scanConf.refiningScanSpacing,
       results: ssrRegions.bottom,
     });
-
 
     if (ssrRegions.top.imageUncertain || ssrRegions.bottom.imageUncertain) {
       this.testResults.aspectRatioUncertain = true;
@@ -1364,46 +1370,52 @@ export class Aard {
     const hasTopSubtitle    =    ssrRegions.top.hasSubtitle && (ssrRegions.top.firstSubtitle < ssrRegions.top.firstImage || ssrRegions.top.firstImage < 0);
     const hasBottomSubtitle = ssrRegions.bottom.hasSubtitle && ssrRegions.bottom.firstSubtitle > ssrRegions.bottom.firstImage;
 
-    // if we detected subtitles on something that isn't letterbox, then it's very likely that we're
-    // looking at an unreliable result (note that this is merely a conjecture that hasn't been proven)
-    if (this.testResults.letterboxOrientation !== LetterboxOrientation.Letterbox && (hasTopSubtitle || hasBottomSubtitle)) {
+    // if we detected subtitles on pillarboxed content, something is very wrong.
+    if (
+      this.testResults.letterboxOrientation === LetterboxOrientation.Pillarbox
+      && (hasTopSubtitle || hasBottomSubtitle)
+    ) {
       this.testResults.aspectRatioUncertain = true;
       this.testResults.aspectRatioUncertainReason = AardUncertainReason.SubtitlesDetectedWhileNotLetterboxed;
     }
 
+    // We validate edges only when in letterbox or pillarbox. With windowbox, we skip that
+    // (as we can never set aspect ratio when windowboxed, only reset)
+    if (this.testResults.letterboxOrientation !== LetterboxOrientation.Windowbox) {
+      if (!this.testResults.aspectRatioUncertain) {
+        const topValid = this.validateEdges(
+          ssrRegions.top,
+          lineWidth,
+          scanConf.refiningScanSpacing
+        );
+        const bottomValid = this.validateEdges(
+          ssrRegions.bottom,
+          lineWidth,
+          scanConf.refiningScanSpacing
+        );
 
-    if (!this.testResults.aspectRatioUncertain) {
-      const topValid = this.validateEdges(
-        ssrRegions.top,
-        lineWidth,
-        scanConf.refiningScanSpacing
-      );
-      const bottomValid = this.validateEdges(
-        ssrRegions.bottom,
-        lineWidth,
-        scanConf.refiningScanSpacing
-      );
-
-      if (!topValid || !bottomValid) {
-        this.testResults.aspectRatioUncertain = true;
-        this.testResults.aspectRatioUncertainReason = AardUncertainReason.EdgeNotValid;
+        if (!topValid || !bottomValid) {
+          this.testResults.aspectRatioUncertain = true;
+          this.testResults.aspectRatioUncertainReason = AardUncertainReason.EdgeNotValid;
+        }
       }
-    }
 
-    // 1. updateLetterboxEdgeCandidates runs regardless of whether we detected subtitles or not.
-    // 2. it's also not affected by whether subtitleDetected is set
-    // 3. we actually need to only reset letterbox if subtitle is actually outside of the crop area
-    this.updateLetterboxEdgeCandidates(
-      lineCount,
-      ssrRegions.top.firstImage,
-      ssrRegions.bottom.firstImage
-    );
+      // 1. updateLetterboxEdgeCandidates runs regardless of whether we detected subtitles or not.
+      // 2. it's also not affected by whether subtitleDetected is set
+      // 3. we actually need to only reset letterbox if subtitle is actually outside of the crop area
+      this.updateLetterboxEdgeCandidates(
+        lineCount,
+        ssrRegions.top.firstImage,
+        ssrRegions.bottom.firstImage
+      );
+    }
 
     // We always check for subs, even if aspect ratio is uncertain.
     if (
       (hasTopSubtitle  && !ssrRegions.top.subtitlesUnstable)
-      || (hasBottomSubtitle && !ssrRegions.bottom.subtitlesUnstable && !ssrRegions.bottom.subtitleUncertain)
+      || (hasBottomSubtitle && !ssrRegions.bottom.subtitlesUnstable)
     ) {
+      console.log('subtitles confirmed!')
       this.testResults.flags.subtitlesConfirmed = true;
       this.testResults.flags.subtitlesUncertain = false;
       this.testResults.flags.noSubtitles = false;
@@ -1505,11 +1517,22 @@ export class Aard {
     const certaintyThreshold = (scanSize / 4) * 0.42;
     const susThreshold = certaintyThreshold * 0.25;
 
+    //                             | pixels in row | limit %
+    const maxDarkPixelsThreshold = Math.ceil(scanSize * 0.25 * 0.7); // if we have more than this % of dark pixels, we trigger uncertain maintaining
+    const smallExcessThreshold = 16;
+    const smallExcessCountThreshold = 8;
+
     let susScans = 0;
     let imageCertaintyScore = 0;
     let sampleTotalBrightness = 0;
     let searchRow;
     let finalRun = false;
+    let invalidationDetected = false;
+
+    let darkPixels = 0;
+    let hasSmallExcess = false, hasSmallShort = false;
+
+
 
     outerLoop:
     for (
@@ -1547,6 +1570,9 @@ export class Aard {
       isBlank = true;
       likelySubtitle = false;
       likelyImage = false;
+      invalidationDetected = false;
+
+      darkPixels = 0;
 
       // Scan region is centered.
       // However, since rowStart happens at the start of the line scan loop,
@@ -1555,11 +1581,6 @@ export class Aard {
       rowEnd = (searchRow * lineSize) + (lineLength * pixelIncrement) - lineMargin - pixelIncrement;
 
       //#endregion
-
-      const smallExcessThreshold = 16;
-      const smallExcessCountThreshold = 8;
-
-      let hasSmallExcess = false, hasSmallShort = false;
 
       /**
        * This function can break or return early only in the following situations:
@@ -1613,6 +1634,19 @@ export class Aard {
         // line, regardless of whether phase counting stuff has already ran out of buffer.
         imageCertaintyScore += phaseCertaintyScore[phase];
         sampleTotalBrightness += v - this.testResults.levels.blackLevel;
+
+        if (phase === AardSubtitlePhase.Off) {
+          darkPixels++;
+        } else if (
+          !invalidationDetected && (
+            results.firstInvalidation === -1
+            || (scanSpacing > 0 && searchRow < results.firstInvalidation)
+            || (scanSpacing < 0 && searchRow > results.firstInvalidation)
+          )
+        ) {
+          results.firstInvalidation = searchRow;
+          invalidationDetected = true;
+        }
 
         if (
           mem.darkPhases[changeCountIndex] >= scanConf.maxPhasesPerType
@@ -2012,7 +2046,10 @@ export class Aard {
             imageSegment += mem.nonDarkPhases[i] * mem.nonDarkPhases[i];
           }
 
-          if (imageCertaintyScore > certaintyThreshold) {
+          if (
+            imageCertaintyScore > certaintyThreshold
+            && darkPixels < maxDarkPixelsThreshold
+          ) {
             likelyImage = true;
           } else {
             // if two consecutive scans are NOT image, NOT subtitle, but above sus threshold,
@@ -2026,7 +2063,6 @@ export class Aard {
               }
             }
           }
-
         }
       }
 
@@ -2095,6 +2131,18 @@ export class Aard {
         break outerLoop;
       }
 
+      // Return if we have enough data to determine we're looking at an invalid aspect ratio.
+      if (
+        results.firstInvalidation !== -1
+        && results.firstSubtitle === -1  // if we detected subs or image, we don't trip out
+        && results.firstImage === -1
+        && scanSpacing > 0 ?
+          searchRow > results.firstInvalidation + this.settings.active.aard.scan.scanLinesAfterFirstNonDark
+          : searchRow < results.firstInvalidation - this.settings.active.aard.scan.scanLinesAfterFirstNonDark
+      ) {
+        results.imageUncertain = true;  // we do not announce invalidations yet
+        break outerLoop;
+      }
     } // end of outer loop
   }
 
@@ -2151,12 +2199,12 @@ export class Aard {
       );
 
       if (results.firstImage === -1) {
-        return;
+        break;  // we don't return, because subtitles could still be detected
       }
 
       // We need to ensure small amount of overlap, in case we landed on a sus row
       if (scanSpacing > 0) {
-        startRow = Math.max(results.firstImage - Math.floor(scanSpacing * 2), 0);
+        startRow = Math.max(results.firstImage - Math.floor(scanSpacing * 2) + (scanSpacing / 2), 0);
         endRow = Math.min(results.firstImage + Math.floor(scanSpacing * 2), lineCount - 1);
       } else {
         startRow = Math.min(results.firstImage + Math.floor(-scanSpacing * 2), lineCount - 1);

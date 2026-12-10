@@ -9,6 +9,7 @@ export interface AardTestResult_SubtitleRegion {
   lastSubtitle: number,
   firstImage: number,
   lastImage: number,
+  firstInvalidation: number,
 
   imageUncertain: boolean,
 
@@ -149,6 +150,7 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
           lastSubtitle: -1,
           firstImage: -1,
           lastImage: -1,
+          firstInvalidation: -1,
           imageUncertain: false,
 
           subtitleConfirmations: 0,
@@ -176,10 +178,11 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
           lastSubtitle: -1,
           firstImage: -1,
           lastImage: -1,
+          firstInvalidation: -1,
+          imageUncertain: false,
 
           subtitleConfirmations: 0,
 
-          imageUncertain: false,
           hasSubtitle: false,
           subtitlesUnstable: false,
 
