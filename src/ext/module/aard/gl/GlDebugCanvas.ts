@@ -1,4 +1,6 @@
 import { GlCanvas, GlCanvasOptions } from './GlCanvas';
+import { LetterboxOrientation } from '../enums/letterbox-orientation.enum';
+import type { AardTestResult_SubtitleRegion } from '../interfaces/aard-test-results.interface';
 
 
 const vsSource = `
@@ -30,7 +32,7 @@ varying vec2 vTextureCoord;
 
 void main() {
   vec4 color = texture2D(u_texture, vTextureCoord);
-  int alphaIndex = int(color.a * 255.0);
+  int alphaIndex = int(color.a * 255.0 + 0.5);
 
   if (alphaIndex == 255) {                                         // convert to grayscale on normal alpha
     float gray = dot(color.rgb, vec3(0.299, 0.587, 0.114));
@@ -60,8 +62,9 @@ void main() {
 
     gl_FragColor = vec4(selectedColor, 1.0);
   } else if (alphaIndex < 32) {
+    alphaIndex -= 16;
     vec3 selectedColor;
-    if (alphaIndex == 0) selectedColor = u_colors[0];
+    if (alphaIndex == 0) selectedColor = u_colors2[0];
     else if (alphaIndex == 1)  selectedColor = u_colors2[1];
     else if (alphaIndex == 2)  selectedColor = u_colors2[2];
     else if (alphaIndex == 3)  selectedColor = u_colors2[3];
@@ -103,6 +106,10 @@ export enum GlDebugType {
   SubtitleThresholdNone = 14,
   LetterboxOrientationScanImageDetection = 15,
   LetterboxOrientationScanTrace = 16,
+  FirstInvalidation = 17,
+  FirstSubtitle = 18,
+  FirstImage = 19,
+  MarkerOutline = 20,
 }
 
 export class GlDebugCanvas extends GlCanvas {
@@ -130,10 +137,10 @@ export class GlDebugCanvas extends GlCanvas {
   ];
   private debugColors2 = [
     0.4, 0.3, 0.2,      // 16 - letterbox scan image trace
-    0.0, 0.0, 0.0,      // 17
-    0.0, 0.0, 0.0,      // 18
-    0.0, 0.0, 0.0,      // 19
-    0.0, 0.0, 0.0,      // 20
+    1.0, 0.0, 0.0,      // 17 - first invalidation
+    78 / 255, 78 / 255, 1.0, // 18 - first subtitle
+    0.0, 241 / 255, 193 / 255, // 19 - first image
+    0.0, 0.0, 0.0,      // 20 - marker outline
     0.0, 0.0, 0.0,      // 21
     0.0, 0.0, 0.0,      // 22
     0.0, 0.0, 0.0,      // 23
@@ -181,8 +188,96 @@ export class GlDebugCanvas extends GlCanvas {
     this.gl.uniform3fv((this.programInfo.uniformLocations as any).debugColors2, this.debugColors2);
   }
 
-  drawBuffer(buffer: Uint8Array) {
+  drawBuffer(
+    buffer: Uint8Array,
+    regions: {top: AardTestResult_SubtitleRegion, bottom: AardTestResult_SubtitleRegion},
+    orientation?: LetterboxOrientation.Letterbox | LetterboxOrientation.Pillarbox,
+  ) {
+    if (orientation !== undefined) {
+      const horizontal = orientation === LetterboxOrientation.Letterbox;
+      const lineCount = horizontal ? this.height : this.width;
+      const scanRegions = [regions.top, regions.bottom];
+
+      for (const region of scanRegions) {
+        if (region.firstInvalidation !== region.firstImage && region.firstInvalidation !== region.firstSubtitle) {
+          this.drawMarker(buffer, region.firstInvalidation, lineCount, horizontal, 8, GlDebugType.FirstInvalidation, true, true);
+        }
+      }
+      for (const region of scanRegions) {
+        this.drawMarker(buffer, region.firstSubtitle, lineCount, horizontal, 16, GlDebugType.FirstSubtitle, true, false);
+      }
+      for (const region of scanRegions) {
+        this.drawMarker(buffer, region.firstImage, lineCount, horizontal, 24, GlDebugType.FirstImage, false, false);
+      }
+    }
     this.updateTextureBuffer(buffer);
+  }
+
+  private drawMarker(
+    buffer: Uint8Array,
+    line: number,
+    lineCount: number,
+    horizontal: boolean,
+    offset: number,
+    color: GlDebugType,
+    dotted: boolean,
+    cross: boolean,
+  ) {
+    if (!Number.isFinite(line) || line < 0 || line >= lineCount) {
+      return;
+    }
+    line = Math.round(line);
+    if (line >= lineCount) {
+      return;
+    }
+
+    const edgeSize = horizontal ? this.width : this.height;
+    const mark = (along: number, across: number, mirrored: boolean, markColor: GlDebugType) => {
+      const edgePosition = mirrored ? edgeSize - 1 - along : along;
+      const linePosition = line + across;
+      if (edgePosition < 0 || edgePosition >= edgeSize || linePosition < 0 || linePosition >= lineCount) {
+        return;
+      }
+      const x = horizontal ? edgePosition : linePosition;
+      const y = horizontal ? linePosition : edgePosition;
+      buffer[(y * this.width + x) * 4 + 3] = markColor;
+    };
+
+    for (const mirrored of [false, true]) {
+      const drawGroup = (outline: boolean) => {
+        const pixel = (along: number, across: number) => {
+          if (outline) {
+            for (let dx = -1; dx <= 1; dx++) {
+              for (let dy = -1; dy <= 1; dy++) {
+                mark(along + dx, across + dy, mirrored, GlDebugType.MarkerOutline);
+              }
+            }
+          } else {
+            mark(along, across, mirrored, color);
+          }
+        };
+        for (let i = 0; i < 32; i++) {
+          if (!dotted || i % 2 === 0) {
+            pixel(offset + i, 0);
+          }
+        }
+        if (cross) {
+          for (let i = -3; i <= 3; i++) {
+            pixel(offset + i, i);
+            pixel(offset + i, -i);
+          }
+        } else {
+          for (let i = 0; i < 7; i++) {
+            const halfHeight = Math.floor((6 - i) / 2);
+            for (let j = -halfHeight; j <= halfHeight; j++) {
+              pixel(offset + i, j);
+            }
+          }
+        }
+      };
+      drawGroup(true);
+      drawGroup(false);
+    }
   }
 
   protected initWebgl() {

@@ -157,6 +157,11 @@ export class AardDebugUi {
               <button id="uw-aard-debug-ui_zoom-3">x3</button>
             </div>
             <div id="uw-aard-debug_aard-output" style="zoom: 1; image-rendering: pixelated;"></div>
+            <div style="display: flex; flex-direction: row; gap: 2rem; flex-wrap: wrap; color: #999; font-size: 1rem;">
+              <div><span style="color: #f00;">×</span> final first invalidation (if distinct)</div>
+              <div><span style="color: #00f1c1;">▶</span> final first image</div>
+              <div><span style="color: #4e4eff;">▶</span> final first subtitle</div>
+            </div>
           </div>
         </div>
       </div>
