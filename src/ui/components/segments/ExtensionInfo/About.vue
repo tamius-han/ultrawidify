@@ -27,9 +27,5 @@ export default defineComponent({
       showEasterEgg: false,
     }
   },
-  mounted() {
-    this.settings.active.whatsNewChecked = true;
-    this.settings.saveWithoutReload({suppressBanner: true});
-  }
 });
 </script>

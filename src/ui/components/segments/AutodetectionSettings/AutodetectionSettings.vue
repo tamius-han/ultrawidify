@@ -333,7 +333,6 @@ export default defineComponent({
       performanceData: {},
       graphRefreshInterval: undefined,
       settingsJson: {},
-      currentAardFrequency: 10 as number,
 
       // enums n stuff
       ExtensionMode,
@@ -359,33 +358,6 @@ export default defineComponent({
     this.eventBus?.send('get-aard-timing');
     // this.graphRefreshInterval = setInterval(() => this.eventBus.sendToTunnel('get-aard-timing'), 500);
     this.resetSettingsEditor();
-
-    switch (this.settings.active.aard.timers.playing) {
-      case 0:
-        this.currentAardFrequency = 0;
-        break;
-      case 10:
-        this.currentAardFrequency = 10;
-        break;
-      case 25:
-        this.currentAardFrequency = 25;
-        break;
-      case 50:
-        this.currentAardFrequency = 50;
-        break;
-      case 500:
-        this.currentAardFrequency = 500;
-        break;
-      case 1000:
-        this.currentAardFrequency = 1000;
-        break;
-      case 5000:
-        this.currentAardFrequency = 5000;
-        break;
-      default:
-        this.currentAardFrequency = -1;
-        break;
-    }
   },
   destroyed() {
     this.eventBus?.unsubscribeAll(this);
