@@ -286,6 +286,7 @@ export function resetSubtitleScanRegion(region: AardTestResult_SubtitleRegion) {
   region.lastSubtitle = -1;
   region.firstImage = -1;
   region.lastImage = -1;
+  region.firstInvalidation = -1;
   region.subtitleConfirmations = 0;
 
   region.imageUncertain = false;

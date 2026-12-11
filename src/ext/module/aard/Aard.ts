@@ -564,6 +564,7 @@ export class Aard {
       this.timer.next();
 
       let imageData: Uint8Array | undefined;
+      let scanOrientation: LetterboxOrientation.Letterbox | LetterboxOrientation.Pillarbox | undefined;
       this.timer.current.start = performance.now();
 
       // We abuse a do-while loop to eat our cake (get early returns)
@@ -670,20 +671,24 @@ export class Aard {
             : this.testResults.activeLetterbox.orientation;
 
         if (orientation === LetterboxOrientation.Letterbox) {
+          scanOrientation = orientation;
           this.analyzeImage(
             imageData,
             arConf.canvasDimensions.sampleCanvas.width,
             arConf.canvasDimensions.sampleCanvas.height,
             false,
+            orientation,
           );
         }
 
         if (orientation === LetterboxOrientation.Pillarbox) {
+          scanOrientation = orientation;
           this.analyzeImage(
             imageData,
             arConf.canvasDimensions.sampleCanvas.height,
             arConf.canvasDimensions.sampleCanvas.width,
             false,
+            orientation,
           );
         }
       }
@@ -696,7 +701,7 @@ export class Aard {
       // (as aspect ratio may have been set manually while autodetection was off)
 
       // If debugging is enable,
-      this.canvasStore.debug?.drawBuffer(imageData);
+      this.canvasStore.debug?.drawBuffer(imageData, this.testResults.subtitleScan.regions, scanOrientation);
 
       // detected is saved regardless of whether it is applied or not, as it is there mostly
       // for debug purposes. We also update stability buffers.
@@ -764,7 +769,6 @@ export class Aard {
             this.testResults.activeLetterbox.width = 0;
             this.testResults.activeLetterbox.offset = 0;
             this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
-            this.timers.pauseUntil = Date.now() + arConf.subtitles.resumeAfter;
             this.testResults.flags.cropInvalidated = true;
           }
 
@@ -886,9 +890,7 @@ export class Aard {
           // this.testResults.activeLetterbox.offset = this.testResults.letterboxOffset;
           this.testResults.activeLetterbox.orientation = this.testResults.letterboxOrientation;
         } else {
-          this.testResults.aspectRatioInvalid = true;
-          this.testResults.flags.cropInvalidated = true;
-          this.testResults.aspectRatioInvalidReason = finalAr.toFixed(3);
+          this.testResults.aspectRatioUncertain = true;
         }
       }
 
@@ -1308,7 +1310,13 @@ export class Aard {
    * @param lineCount  number of lines in the image
    * @returns
    */
-  private analyzeImage(imageData: Uint8Array, lineWidth: number, lineCount: number, skipAdvancedScan: boolean) {
+  private analyzeImage(
+    imageData: Uint8Array,
+    lineWidth: number,
+    lineCount: number,
+    skipAdvancedScan: boolean,
+    orientation: LetterboxOrientation.Letterbox | LetterboxOrientation.Pillarbox,
+  ) {
     const scanConf = this.settings.active.aard.subtitles;
 
     this.testResults.subtitleDetected = false;
@@ -1345,6 +1353,7 @@ export class Aard {
       endRow: halfHeight,
       scanSpacing: scanConf.refiningScanSpacing,
       results: ssrRegions.top,
+      orientation,
     });
 
     this.analyzeRegionIterative({
@@ -1355,6 +1364,7 @@ export class Aard {
       endRow: halfHeight,
       scanSpacing: -scanConf.refiningScanSpacing,
       results: ssrRegions.bottom,
+      orientation,
     });
 
     if (ssrRegions.top.imageUncertain || ssrRegions.bottom.imageUncertain) {
@@ -1458,6 +1468,7 @@ export class Aard {
     endRow: number,
     scanSpacing: number,
     results: AardTestResult_SubtitleRegion,
+    orientation: LetterboxOrientation.Letterbox | LetterboxOrientation.Pillarbox,
   ) {
     results.imageUncertain = false;
 
@@ -1475,7 +1486,7 @@ export class Aard {
     const h = this.canvasStore.main.height;
     const w = this.canvasStore.main.width;
 
-    if (this.testResults.letterboxOrientation === LetterboxOrientation.Letterbox) {
+    if (orientation === LetterboxOrientation.Letterbox) {
       lineSize = ROW_SIZE;
       lineLength = ROW_SIZE / PIXEL_SIZE; // in pixels
       lineIncrement = scanSpacing;
@@ -1519,6 +1530,7 @@ export class Aard {
 
     //                             | pixels in row | limit %
     const maxDarkPixelsThreshold = Math.ceil(scanSize * 0.25 * 0.7); // if we have more than this % of dark pixels, we trigger uncertain maintaining
+    const minDarkPixelsSubtitleThreshold = Math.ceil(scanSize * 0.25 * 0.1); // subtitle detection requires at least this many dark pixels
     const smallExcessThreshold = 16;
     const smallExcessCountThreshold = 8;
 
@@ -1932,7 +1944,7 @@ export class Aard {
         // heuristics that we've calculated
         const averagePhaseLength = sum / count;
 
-        if (averagePhaseLength < 4) {
+        if (averagePhaseLength < 4 && darkPixels > minDarkPixelsSubtitleThreshold) {
           /**
            * time for critical thinking: just because average length is short, that doesn't mean
            * we're looking at a subtitle, otherwise every compression artifact is gonna trigger
@@ -2135,7 +2147,6 @@ export class Aard {
       if (
         results.firstInvalidation !== -1
         && results.firstSubtitle === -1  // if we detected subs or image, we don't trip out
-        && results.firstImage === -1
         && scanSpacing > 0 ?
           searchRow > results.firstInvalidation + this.settings.active.aard.scan.scanLinesAfterFirstNonDark
           : searchRow < results.firstInvalidation - this.settings.active.aard.scan.scanLinesAfterFirstNonDark
@@ -2159,7 +2170,7 @@ export class Aard {
    * @returns
    */
   private analyzeRegionIterative(
-    {imageData, lineWidth, lineCount, startRow, endRow, scanSpacing, results}: {
+    {imageData, lineWidth, lineCount, startRow, endRow, scanSpacing, results, orientation}: {
       imageData: Uint8Array,
       lineWidth: number,
       lineCount: number,
@@ -2167,6 +2178,7 @@ export class Aard {
       endRow: number,
       scanSpacing: number,
       results: AardTestResult_SubtitleRegion,
+      orientation: LetterboxOrientation.Letterbox | LetterboxOrientation.Pillarbox,
     }) {
 
     if (results.stability.intervalFrame === 0) {
@@ -2195,7 +2207,7 @@ export class Aard {
       this.analyzeRegionLinear(
         imageData,
         startRow, endRow,
-        scanSpacing, results
+        scanSpacing, results, orientation
       );
 
       if (results.firstImage === -1) {
