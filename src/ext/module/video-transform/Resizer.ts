@@ -394,6 +394,7 @@ class Resizer {
     if (this.destroyed || ar == null) {
       return;
     }
+    const transitionTime = ar.transitionTime;
 
     // if command lacks ar.variant, get lastAr.variant (if lastAr exists)
     if (ar.variant === undefined && this.lastAr?.variant !== undefined) {
@@ -571,10 +572,10 @@ class Resizer {
     if (flags?.manualZoom) {
       return;
     }
-    this.applyScaling(stretchFactors as VideoDimensions);
+    this.applyScaling(stretchFactors as VideoDimensions, {transitionTime});
   }
 
-  applyScaling(stretchFactors: VideoDimensions, options?: {noAnnounce?: boolean, ar?: Ar}) {
+  applyScaling(stretchFactors: VideoDimensions, options?: {noAnnounce?: boolean, ar?: Ar, transitionTime?: number}) {
     this.zoom.effectiveZoom = {x: stretchFactors.xFactor, y: stretchFactors.yFactor};
 
     // announcing zoom somehow keeps incorrectly resetting zoom sliders in UI — UI is now polling for effective zoom while visible
@@ -584,7 +585,7 @@ class Resizer {
 
     try {
       const translate = this.computeOffsets(stretchFactors, options?.ar);
-      this.applyCss(stretchFactors, translate);
+      this.applyCss(stretchFactors, translate, options?.transitionTime);
 
       this.currentScalingParams = {
         effectiveZoom: {x: stretchFactors.xFactor, y: stretchFactors.yFactor},
@@ -1068,7 +1069,7 @@ class Resizer {
     return styleString;
   }
 
-  applyCss(stretchFactors, translate){
+  applyCss(stretchFactors, translate, transitionTime?: number){
     // apply extra CSS here. In case of duplicated properties, extraCss overrides
     // default styleString
     if (! this.video) {
@@ -1098,7 +1099,15 @@ class Resizer {
 
     // add remaining elements
     if (stretchFactors) {
-      styleArray.push(`transform: translate(${Math.round(translate.x)}px, ${Math.round(translate.y)}px) scale(${stretchFactors.xFactor}, ${stretchFactors.yFactor}) !important;`);
+      // rounding translate would cause visible steps during transitions
+      const tx = transitionTime ? translate.x : Math.round(translate.x);
+      const ty = transitionTime ? translate.y : Math.round(translate.y);
+      styleArray.push(`transform: translate(${tx}px, ${ty}px) scale(${stretchFactors.xFactor}, ${stretchFactors.yFactor}) !important;`);
+      // if a transition is interrupted by a new one, the browser continues from the current
+      // computed value, so there are no jumps between transitions
+      if (transitionTime) {
+        styleArray.push(`transition: transform ${transitionTime}ms linear !important;`);
+      }
     }
 
     const styleString = `${this.buildStyleString(styleArray)}${extraStyleString || ''}`; // string returned by buildStyleString() should end with ; anyway

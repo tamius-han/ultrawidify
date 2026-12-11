@@ -55,7 +55,11 @@ export class Aard {
   private eventBusCommands = {
     'uw-environment-change': {
       function: (newEnvironment: ExtensionEnvironment) => {
-        // console.log('received extension environment:', newEnvironment, 'player env:', this.videoData?.player?.environment);
+        // This event also fires on every player resize. Restarting a running Aard resets the resizer's
+        // last aspect ratio to the file's ratio, which briefly un-crops the video.
+        if (this.status.aardActive) {
+          return;
+        }
         this.startCheck();
       }
     },
@@ -331,6 +335,10 @@ export class Aard {
     this.testResults = initAardTestResults(this.settings.active.aard);
     this.verticalTestResults = initAardTestResults(this.settings.active.aard);
     this.mem = initAardMem(this.settings.active.aard);
+    // applied edges describe testResults that we've just thrown away; keeping them would make
+    // the first detection look like a micro correction and the crop would not be re-applied
+    this.appliedEdges = undefined;
+    this.pendingMicroCorrection = undefined;
 
     if (this.animationFrame !== undefined) {
       window.cancelAnimationFrame(this.animationFrame);
@@ -369,6 +377,8 @@ export class Aard {
       this.testResults = initAardTestResults(this.settings.active.aard);
       this.verticalTestResults = initAardTestResults(this.settings.active.aard);
       this.mem = initAardMem(this.settings.active.aard);
+      this.appliedEdges = undefined;
+      this.pendingMicroCorrection = undefined;
     }
 
     await this.main(true);
@@ -2296,6 +2306,9 @@ export class Aard {
     }
   }
 
+  private appliedEdges?: {front: number, back: number};
+  private pendingMicroCorrection?: {front: number, back: number, since: number};
+
   /**
    * Updates aspect ratio if new aspect ratio is different enough from the old one
    */
@@ -2317,13 +2330,59 @@ export class Aard {
 
     const maxRatio = Math.max(ar, this.testResults.activeAspectRatio);
     const diff = Math.abs(ar - this.testResults.activeAspectRatio);
+    const variance = this.settings.active.aard.allowedArVariance;  // in lines
 
-    if ((diff / maxRatio) > this.settings.active.aard.allowedArVariance || options?.forceReset) {
+    const front = this.testResults.aspectRatioCheck.frontCandidate;
+    const back = this.testResults.aspectRatioCheck.backCandidate;
+
+    // without transitions, we compare aspect ratios. Allowed variance is converted to a fraction
+    // of the visible area
+    const visibleLines = back - front;
+    const arVariance = visibleLines > 0 ? variance / visibleLines : variance;
+
+    let shouldApply = (diff / maxRatio) > arVariance || !!options?.forceReset;
+    let transitionTime: number | undefined;
+
+    const transitions = this.settings.active.aard.transitions;
+
+    if (options?.forceReset || !transitions?.enabled || !this.appliedEdges) {
+      this.pendingMicroCorrection = undefined;
+    } else {
+      const moved = Math.abs(front - this.appliedEdges.front) + Math.abs(back - this.appliedEdges.back);
+
+      if (moved <= variance) {
+        shouldApply = false;
+
+        if (moved > 0 && transitions.microCorrections?.enabled) {
+          const now = Date.now();
+          if (this.pendingMicroCorrection?.front !== front || this.pendingMicroCorrection?.back !== back) {
+            this.pendingMicroCorrection = {front, back, since: now};
+          }
+          if (now - this.pendingMicroCorrection.since >= transitions.microCorrections.stableFor) {
+            shouldApply = true;
+            transitionTime = transitions.microCorrections.transitionTime;
+          }
+        } else {
+          this.pendingMicroCorrection = undefined;
+        }
+      } else {
+        shouldApply = true;
+        this.pendingMicroCorrection = undefined;
+
+        if (transitions.smallCorrections?.enabled && moved <= transitions.smallCorrections.maxDelta) {
+          transitionTime = transitions.smallCorrections.transitionTime;
+        }
+      }
+    }
+
+    if (shouldApply) {
+      this.appliedEdges = options?.forceReset ? undefined : {front, back};
       this.videoData.resizer.updateAr({
         type: AspectRatioType.AutomaticUpdate,
         ratio: ar,
         offset: this.testResults.letterboxOffset,
-        variant: options?.arVariant ?? this.arVariant
+        variant: options?.arVariant ?? this.arVariant,
+        transitionTime,
       });
       this.testResults.activeAspectRatio = ar;
       this.testResults.appliedAr = ar;

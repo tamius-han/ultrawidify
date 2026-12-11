@@ -14,7 +14,7 @@
               class="tab"
               :class="{
                 'active': tab.id === selectedTab || tab.children?.find(x => x.id === selectedTab),
-                'highlight-tab': tab.highlight,
+                'highlight-tab': tab.id === 'changelog' && settings?.active && !settings.active.whatsNewChecked,
               }"
             >
               <div
@@ -435,10 +435,6 @@ export default defineComponent({
       this.settings.listenAfterChange(this.setDebugTabVisibility);
 
       this.setInitialPath();
-      const changelogTab  = this.tabs.find(x => x.id === 'changelog');
-      if (changelogTab) {
-        changelogTab.highlight = !this.settings.active?.whatsNewChecked;
-      }
 
       this.globalSettings = this.settings.getSiteSettings({site: '@global'});
       this.setDebugTabVisibility();
@@ -547,6 +543,11 @@ export default defineComponent({
       &.active {
         .main-tab {
           @apply !bg-transparent !text-primary-300 bg-gradient-to-r from-transparent to-black hover:!text-primary-200 ;
+        }
+      }
+      &.highlight-tab:not(.active) {
+        .main-tab {
+          @apply bg-gradient-to-r from-transparent to-primary-300/25;
         }
       }
       &.disabled {

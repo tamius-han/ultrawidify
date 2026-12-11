@@ -33,8 +33,17 @@
       >
       </PopupHead>
 
-      <div v-else>
+      <div v-else class="flex flex-row items-start justify-between">
         <h1 class="text-[3em] grow-0 shrink-0">Ultrawidify settings</h1>
+
+        <label v-if="settingsInitialized && settings?.active?.ui?.general" class="flex flex-row items-center gap-2 cursor-pointer mt-2">
+          <input
+            v-model="settings.active.ui.general.showAdvancedOptions"
+            type="checkbox"
+            @change="settings.saveWithoutReload({suppressBanner: true})"
+          >
+          <span>Show advanced options</span>
+        </label>
       </div>
 
       <div v-if="!settingsInitialized" class="flex flex-row w-full justify-center items-center">

@@ -54,6 +54,20 @@ const ExtensionConf: SettingsInterface = {
       deltaTolerance: 0.05, // tolerance (%)
     },
 
+    transitions: {
+      enabled: true,
+      microCorrections: {
+        enabled: true,
+        stableFor: 5000,
+        transitionTime: 5000,
+      },
+      smallCorrections: {
+        enabled: true,
+        maxDelta: 16,
+        transitionTime: 666,
+      },
+    },
+
     levels: {
       blackLevel: 48,
       levelThreshold: 24,
@@ -118,7 +132,7 @@ const ExtensionConf: SettingsInterface = {
     },
 
     disabledReason: "",       // if automatic aspect ratio has been disabled, show reason
-    allowedArVariance: 0.0125,// amount by which old ar can differ from the new (1 = 100%)
+    allowedArVariance: 5,     // amount by which old ar can differ from the new (in lines on sample canvas — top edge movement + bottom edge movement)
     timers: {                 // autodetection frequency
       playing: 0,             // while playing
       playingReduced: 5000,   // while playing at small sizes
@@ -176,6 +190,9 @@ const ExtensionConf: SettingsInterface = {
       }
     },
     popup: {
+    },
+    general: {
+      showAdvancedOptions: false,
     },
     dev: {
       aardDebugOverlay: {

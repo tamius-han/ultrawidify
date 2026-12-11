@@ -898,6 +898,13 @@ const ExtensionConfPatch = Object.freeze([
       userOptions.aard.scan = defaultOptions.aard.scan;
       delete userOptions.mitigations;
     }
+  }, {
+    forVersion: '7.1.5',
+    updateFn: (userOptions: SettingsInterface, defaultOptions, logger?) => {
+      userOptions.aard.allowedArVariance = defaultOptions.aard.allowedArVariance;
+      userOptions.aard.transitions = defaultOptions.aard.transitions;
+      userOptions.ui.general = defaultOptions.ui.general;
+    }
   }
 
 ]);

@@ -157,7 +157,7 @@
       </div>
 
       <!-- Use for embedded content -->
-      <div class="field">
+      <div class="field" v-if="settings?.active?.ui?.general?.showAdvancedOptions">
         <div class="label">
           Use these settings for <span class="color-emphasis">embedded content</span>?
           <!-- <span class="sub-label"><br/>under the following conditions:</span> -->
@@ -183,7 +183,7 @@
         </div>
       </div>
 
-      <div class="field">
+      <div class="field" v-if="settings?.active?.ui?.general?.showAdvancedOptions">
         <div class="label">
           Force these settings <span class="color-emphasis">when embedded</span>?
           <!-- <span class="sub-label"><br/>under the following conditions:</span> -->
@@ -330,7 +330,7 @@
       </div>
 
       <!-- Default alignment -->
-      <div class="field">
+      <div class="field" v-if="settings?.active?.ui?.general?.showAdvancedOptions">
         <div class="label">Default alignment:</div>
         <div class="select">
           <select

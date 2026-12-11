@@ -29,18 +29,18 @@
             </option>
           </select>
         </div>
-        <div class="hint">
-          This setting can be overriden per site. 'Default crop' option can also override this setting.<br/>
+        <InfoButton>
+          This setting can be overriden per site. 'Default crop' option can also override this setting.<br/><br/>
           Autodetection should run without major performance impact on most modern-ish devices. That being said,
-          if you use potato-tier hardware (<= 4C4T CPU, <= GTX 1070 equivalent), you might want
+          if you use potato-tier hardware (&lt;= 4C4T CPU, &lt;= GTX 1070 equivalent), you might want
           to turn this off.
-        </div>
+        </InfoButton>
       </div>
 
-      <div class="field">
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
         <div class="label">Limit autodetection to:</div>
         <div class="select">
-          <select :value="currentAardFrequency" @click="updateAutodetectionLimit($event)">
+          <select :value="currentAardFrequency" @change="updateAutodetectionLimit($event)">
             <option :value="-1">This option was changed in 'advanced' section</option>
             <option :value="0">Unlimited (max. once per video frame)</option>
             <option :value="10">60/s</option>
@@ -51,10 +51,14 @@
             <option :value="5000">Once every 5 seconds</option>
           </select>
         </div>
-        <div class="hint">
-          Autodetection will never run more than once per video frame.
+        <InfoButton v-if="isSamplingRateLow" type="warning">
+          Autodetection features were designed with sampling rates of more than 15 fps in mind.
+          Setting sampling rate too low could result in worse experience when using autodetection
+        </InfoButton>
+        <InfoButton>
+          Autodetection will never run more than once per video frame.<br/><br/>
           Frequent autodetection is necessary if you want want to keep speed/certainty sliders on any option other than the fastest option.
-        </div>
+        </InfoButton>
       </div>
 
       <div class="field">
@@ -78,10 +82,6 @@
     <!-- SUBTITLE HANDLING -->
     <div class="settings-segment">
       <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Subtitle handling</h3>
-      <div class="warning-area">
-        Subtitle detection is experimental to high heaven.
-      </div>
-
       <div class="field">
         <div class="label">Subtitle handling strategy:</div>
         <div class="select">
@@ -134,8 +134,84 @@
       </div>
     </div>
 
-    <!-- EARLY STOP -->
+    <!-- SMOOTH TRANSITIONS -->
     <div class="settings-segment">
+      <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Smooth transitions</h3>
+
+      <div class="field" >
+        <div class="label">
+          <input type="checkbox" v-model="transitionSettings.enabled" @change="settings.saveWithoutReload()">
+        </div>
+        <div class="text-left">Enable smooth transitions</div>
+      </div>
+
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
+        <div class="label">
+          <input type="checkbox" v-model="transitionSettings.microCorrections.enabled" :disabled="!transitionSettings.enabled" @change="settings.saveWithoutReload()">
+        </div>
+        <div class="text-left">Enable smooth transitions for negligible aspect ratio changes</div>
+      </div>
+
+      <div class="field" >
+        <div class="label">When letterbox changes by less than:</div>
+        <div class="range-input">
+          <input type="text" :value="aardSettings.allowedArVariance" :disabled="!transitionSettings.enabled || !transitionSettings.microCorrections.enabled" @change="setNumericSetting(aardSettings, 'allowedArVariance', $event)">
+          <div class="unit">lines</div>
+        </div>
+        <InfoButton>
+          This refers combined thickness of both sides of the letterbox (or pillarbox) on the autodetection canvas.<br/><br/>
+          By default, autodetection canvas is 640x480px big.
+        </InfoButton>
+      </div>
+
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
+        <div class="label">When aspect ratio stays the same for:</div>
+        <div class="range-input">
+          <input type="text" :value="transitionSettings.microCorrections.stableFor" :disabled="!transitionSettings.enabled || !transitionSettings.microCorrections.enabled" @change="setNumericSetting(transitionSettings.microCorrections, 'stableFor', $event)">
+          <div class="unit">ms</div>
+        </div>
+      </div>
+
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
+        <div class="label">Transition time:</div>
+        <div class="range-input">
+          <input type="text" :value="transitionSettings.microCorrections.transitionTime" :disabled="!transitionSettings.enabled || !transitionSettings.microCorrections.enabled" @change="setNumericSetting(transitionSettings.microCorrections, 'transitionTime', $event)">
+          <div class="unit">ms</div>
+        </div>
+      </div>
+
+
+      <div class="field" >
+        <div class="label">
+          <input type="checkbox" v-model="transitionSettings.smallCorrections.enabled" :disabled="!transitionSettings.enabled" @change="settings.saveWithoutReload()">
+        </div>
+        <div class="text-left">Enable smooth transitions on small changes</div>
+      </div>
+
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
+        <div class="label">When letterbox changes by less than:</div>
+        <div class="range-input">
+          <input type="text" :value="transitionSettings.smallCorrections.maxDelta" :disabled="!transitionSettings.enabled || !transitionSettings.smallCorrections.enabled" @change="setNumericSetting(transitionSettings.smallCorrections, 'maxDelta', $event)">
+          <div class="unit">lines</div>
+        </div>
+        <InfoButton>
+          This refers combined thickness of both sides of the letterbox (or pillarbox) on the autodetection canvas.<br/><br/>
+          By default, autodetection canvas is 640x480px big.
+        </InfoButton>
+      </div>
+
+      <div class="field" >
+        <div class="label">Transition time:</div>
+        <div class="range-input">
+          <input type="text" :value="transitionSettings.smallCorrections.transitionTime" :disabled="!transitionSettings.enabled || !transitionSettings.smallCorrections.enabled" @change="setNumericSetting(transitionSettings.smallCorrections, 'transitionTime', $event)">
+          <div class="unit">ms</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- EARLY STOP -->
+    <div class="settings-segment" v-if="settings.active.ui.general.showAdvancedOptions">
       <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Early stop</h3>
       <div class="field">
         <div class="label">Stop autodetection after first detection:</div>
@@ -180,18 +256,18 @@
     </div>
 
 
-    <div class="settings-segment">
+    <div class="settings-segment" v-if="settings.active.ui.general.showAdvancedOptions">
       <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Advanced options</h3>
       <div class="field">
         <div class="label">Maximum allowed vertical video misalignment:</div>
         <div class="input">
           <input v-model="aardSettings.letterboxOrientationScan.maxLetterboxOffset" />
         </div>
-        <div class="hint">
+        <InfoButton>
           Ultrawidify detects letterbox only if video is vertically centered. Some people are bad at vertically
           centering the content, though. This is how off-center the video can be before autodetection will
           refuse to crop it (% of total height).
-        </div>
+        </InfoButton>
       </div>
 
       <div class="field">
@@ -280,7 +356,7 @@
 
     <div v-if="settings.active.ui.devMode" class="settings-segment w-full">
       <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Debug options</h3>
-      <div class="flex flex-row w-full gap-2">
+      <div class="flex flex-row w-full gap-2 pt-2">
         <div class="grow flex flex-col gap-2">
           <div>
             <button v-if="eventBus" @click="eventBus?.send('aard-enable-debug', true)">Show debug overlay</button>
@@ -314,9 +390,11 @@ import {AardPollingOptions} from '@src/ext/module/aard/enums/aard-polling-option
 import {AardSubtitleCropMode} from '@src/ext/module/aard/enums/aard-subtitle-crop-mode.enum';
 import { defineAsyncComponent, defineComponent } from 'vue';
 import ExtensionMode from '@src/common/enums/ExtensionMode.enum';
+import InfoButton from '@components/common/InfoButton.vue';
 
 export default defineComponent({
   components: {
+    InfoButton,
     JsonEditor: defineAsyncComponent(() => import('@components/common/JsonEditor.vue'))
   },
   mixins: [
@@ -333,7 +411,6 @@ export default defineComponent({
       performanceData: {},
       graphRefreshInterval: undefined,
       settingsJson: {},
-      currentAardFrequency: 10 as number,
 
       // enums n stuff
       ExtensionMode,
@@ -342,6 +419,19 @@ export default defineComponent({
     }
   },
   computed: {
+    // matches one of the dropdown options, or -1 if the value was set elsewhere
+    currentAardFrequency(): number {
+      const known = [0, 10, 25, 50, 500, 1000, 5000];
+      const current = this.settings.active.aard.timers.playing;
+      return known.includes(current) ? current : -1;
+    },
+    isSamplingRateLow() {
+      // timers.playing is the minimum time between two scans (ms); 0 means 'every frame'
+      return this.settings.active.aard.timers.playing > 1000 / 15;
+    },
+    transitionSettings() {
+      return this.settings.active.aard.transitions;
+    },
     aardSettings() {
       return this.settings.active.aard.useLegacy ? this.settings.active.aardLegacy : this.settings.active.aard;
     }
@@ -359,33 +449,6 @@ export default defineComponent({
     this.eventBus?.send('get-aard-timing');
     // this.graphRefreshInterval = setInterval(() => this.eventBus.sendToTunnel('get-aard-timing'), 500);
     this.resetSettingsEditor();
-
-    switch (this.settings.active.aard.timers.playing) {
-      case 0:
-        this.currentAardFrequency = 0;
-        break;
-      case 10:
-        this.currentAardFrequency = 10;
-        break;
-      case 25:
-        this.currentAardFrequency = 25;
-        break;
-      case 50:
-        this.currentAardFrequency = 50;
-        break;
-      case 500:
-        this.currentAardFrequency = 500;
-        break;
-      case 1000:
-        this.currentAardFrequency = 1000;
-        break;
-      case 5000:
-        this.currentAardFrequency = 5000;
-        break;
-      default:
-        this.currentAardFrequency = -1;
-        break;
-    }
   },
   destroyed() {
     this.eventBus?.unsubscribeAll(this);
@@ -405,6 +468,14 @@ export default defineComponent({
     },
     setSubtitleTimeout(event, multiplier) {
       this.aardSettings.subtitles.resumeAfter = Math.floor(Math.pow(Math.E, event)) * multiplier;
+      this.settings.saveWithoutReload();
+    },
+    setNumericSetting(target, key, event) {
+      const value = Number(event.target.value.trim());
+      if (isNaN(value)) {
+        return;
+      }
+      target[key] = value;
       this.settings.saveWithoutReload();
     },
     refreshGraph() {
