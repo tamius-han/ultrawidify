@@ -134,8 +134,84 @@
       </div>
     </div>
 
-    <!-- EARLY STOP -->
+    <!-- SMOOTH TRANSITIONS -->
     <div class="settings-segment">
+      <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Smooth transitions</h3>
+
+      <div class="field" >
+        <div class="label">
+          <input type="checkbox" v-model="transitionSettings.enabled" @change="settings.saveWithoutReload()">
+        </div>
+        <div class="text-left">Enable smooth transitions</div>
+      </div>
+
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
+        <div class="label">
+          <input type="checkbox" v-model="transitionSettings.microCorrections.enabled" :disabled="!transitionSettings.enabled" @change="settings.saveWithoutReload()">
+        </div>
+        <div class="text-left">Enable smooth transitions for negligible aspect ratio changes</div>
+      </div>
+
+      <div class="field" >
+        <div class="label">When letterbox changes by less than:</div>
+        <div class="range-input">
+          <input type="text" :value="aardSettings.allowedArVariance" :disabled="!transitionSettings.enabled || !transitionSettings.microCorrections.enabled" @change="setNumericSetting(aardSettings, 'allowedArVariance', $event)">
+          <div class="unit">lines</div>
+        </div>
+        <InfoButton>
+          This refers combined thickness of both sides of the letterbox (or pillarbox) on the autodetection canvas.<br/><br/>
+          By default, autodetection canvas is 640x480px big.
+        </InfoButton>
+      </div>
+
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
+        <div class="label">When aspect ratio stays the same for:</div>
+        <div class="range-input">
+          <input type="text" :value="transitionSettings.microCorrections.stableFor" :disabled="!transitionSettings.enabled || !transitionSettings.microCorrections.enabled" @change="setNumericSetting(transitionSettings.microCorrections, 'stableFor', $event)">
+          <div class="unit">ms</div>
+        </div>
+      </div>
+
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
+        <div class="label">Transition time:</div>
+        <div class="range-input">
+          <input type="text" :value="transitionSettings.microCorrections.transitionTime" :disabled="!transitionSettings.enabled || !transitionSettings.microCorrections.enabled" @change="setNumericSetting(transitionSettings.microCorrections, 'transitionTime', $event)">
+          <div class="unit">ms</div>
+        </div>
+      </div>
+
+
+      <div class="field" >
+        <div class="label">
+          <input type="checkbox" v-model="transitionSettings.smallCorrections.enabled" :disabled="!transitionSettings.enabled" @change="settings.saveWithoutReload()">
+        </div>
+        <div class="text-left">Enable smooth transitions on small changes</div>
+      </div>
+
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
+        <div class="label">When letterbox changes by less than:</div>
+        <div class="range-input">
+          <input type="text" :value="transitionSettings.smallCorrections.maxDelta" :disabled="!transitionSettings.enabled || !transitionSettings.smallCorrections.enabled" @change="setNumericSetting(transitionSettings.smallCorrections, 'maxDelta', $event)">
+          <div class="unit">lines</div>
+        </div>
+        <InfoButton>
+          This refers combined thickness of both sides of the letterbox (or pillarbox) on the autodetection canvas.<br/><br/>
+          By default, autodetection canvas is 640x480px big.
+        </InfoButton>
+      </div>
+
+      <div class="field" >
+        <div class="label">Transition time:</div>
+        <div class="range-input">
+          <input type="text" :value="transitionSettings.smallCorrections.transitionTime" :disabled="!transitionSettings.enabled || !transitionSettings.smallCorrections.enabled" @change="setNumericSetting(transitionSettings.smallCorrections, 'transitionTime', $event)">
+          <div class="unit">ms</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- EARLY STOP -->
+    <div class="settings-segment" v-if="settings.active.ui.general.showAdvancedOptions">
       <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Early stop</h3>
       <div class="field">
         <div class="label">Stop autodetection after first detection:</div>
@@ -314,9 +390,11 @@ import {AardPollingOptions} from '@src/ext/module/aard/enums/aard-polling-option
 import {AardSubtitleCropMode} from '@src/ext/module/aard/enums/aard-subtitle-crop-mode.enum';
 import { defineAsyncComponent, defineComponent } from 'vue';
 import ExtensionMode from '@src/common/enums/ExtensionMode.enum';
+import InfoButton from '@components/common/InfoButton.vue';
 
 export default defineComponent({
   components: {
+    InfoButton,
     JsonEditor: defineAsyncComponent(() => import('@components/common/JsonEditor.vue'))
   },
   mixins: [
@@ -341,6 +419,19 @@ export default defineComponent({
     }
   },
   computed: {
+    // matches one of the dropdown options, or -1 if the value was set elsewhere
+    currentAardFrequency(): number {
+      const known = [0, 10, 25, 50, 500, 1000, 5000];
+      const current = this.settings.active.aard.timers.playing;
+      return known.includes(current) ? current : -1;
+    },
+    isSamplingRateLow() {
+      // timers.playing is the minimum time between two scans (ms); 0 means 'every frame'
+      return this.settings.active.aard.timers.playing > 1000 / 15;
+    },
+    transitionSettings() {
+      return this.settings.active.aard.transitions;
+    },
     aardSettings() {
       return this.settings.active.aard.useLegacy ? this.settings.active.aardLegacy : this.settings.active.aard;
     }
@@ -377,6 +468,14 @@ export default defineComponent({
     },
     setSubtitleTimeout(event, multiplier) {
       this.aardSettings.subtitles.resumeAfter = Math.floor(Math.pow(Math.E, event)) * multiplier;
+      this.settings.saveWithoutReload();
+    },
+    setNumericSetting(target, key, event) {
+      const value = Number(event.target.value.trim());
+      if (isNaN(value)) {
+        return;
+      }
+      target[key] = value;
       this.settings.saveWithoutReload();
     },
     refreshGraph() {

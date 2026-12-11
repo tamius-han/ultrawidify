@@ -64,7 +64,7 @@ const ExtensionConf: SettingsInterface = {
       smallCorrections: {
         enabled: true,
         maxDelta: 16,
-        transitionTime: 500,
+        transitionTime: 666,
       },
     },
 
