@@ -733,16 +733,26 @@ export class Aard {
         if (
           this.testResults.flags.subtitlesConfirmed
           && arConf.subtitles.subtitleCropMode !== AardSubtitleCropMode.IgnoreSubtitles
+          && (
+            this.testResults.letterboxOrientation !== LetterboxOrientation.Windowbox
+            // windowbox typically means things aren't super reliable, so in that case we only
+            // crop if subtitles would be outside of our crop zone.
+            || (
+              this.testResults.subtitleScan.regions.top.firstSubtitle < this.testResults.stability.lastAppliedFrontOffset - 2
+              && this.testResults.subtitleScan.regions.bottom.firstSubtitle > this.testResults.stability.lastAppliedBackOffset + 2
+            )
+          )
         ) {
+          // If subtitles are detected and the crop mode requires resetting the AR, we apply the default AR with the FitVideo variant.
           if (arConf.subtitles.subtitleCropMode === AardSubtitleCropMode.ResetAR) {
-            this.updateAspectRatio(this.defaultAr!, {forceReset: true});
+            this.updateAspectRatio(this.defaultAr!, {forceReset: true, arVariant: ArVariant.FitVideo});
             this.testResults.activeLetterbox.width = 0;
             this.testResults.activeLetterbox.offset = 0;
             this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
             this.timers.pauseUntil = Date.now() + arConf.subtitles.resumeAfter;
 
           } else if (arConf.subtitles.subtitleCropMode === AardSubtitleCropMode.ResetAndDisable) {
-            this.updateAspectRatio(this.defaultAr!, {forceReset: true});
+            this.updateAspectRatio(this.defaultAr!, {forceReset: true, arVariant: ArVariant.FitVideo});
             this.testResults.activeLetterbox.width = 0;
             this.testResults.activeLetterbox.offset = 0;
             this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
@@ -2273,11 +2283,10 @@ export class Aard {
     }
   }
 
-
   /**
    * Updates aspect ratio if new aspect ratio is different enough from the old one
    */
-  private updateAspectRatio(ar: number, options?: {uncertainDetection?: boolean, forceReset?: boolean}) {
+  private updateAspectRatio(ar: number, options?: {uncertainDetection?: boolean, forceReset?: boolean, arVariant?: ArVariant}) {
     if (options?.forceReset) {
       this.testResults.stability.lastAppliedFrontOffset = 0;
       this.testResults.stability.lastAppliedBackOffset = 0;
@@ -2301,7 +2310,7 @@ export class Aard {
         type: AspectRatioType.AutomaticUpdate,
         ratio: ar,
         offset: this.testResults.letterboxOffset,
-        variant: this.arVariant
+        variant: options?.arVariant ?? this.arVariant
       });
       this.testResults.activeAspectRatio = ar;
       this.testResults.appliedAr = ar;
