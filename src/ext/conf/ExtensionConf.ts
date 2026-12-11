@@ -191,6 +191,9 @@ const ExtensionConf: SettingsInterface = {
     },
     popup: {
     },
+    general: {
+      showAdvancedOptions: false,
+    },
     dev: {
       aardDebugOverlay: {
         showOnStartup: false,

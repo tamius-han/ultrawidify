@@ -29,18 +29,18 @@
             </option>
           </select>
         </div>
-        <div class="hint">
-          This setting can be overriden per site. 'Default crop' option can also override this setting.<br/>
+        <InfoButton>
+          This setting can be overriden per site. 'Default crop' option can also override this setting.<br/><br/>
           Autodetection should run without major performance impact on most modern-ish devices. That being said,
-          if you use potato-tier hardware (<= 4C4T CPU, <= GTX 1070 equivalent), you might want
+          if you use potato-tier hardware (&lt;= 4C4T CPU, &lt;= GTX 1070 equivalent), you might want
           to turn this off.
-        </div>
+        </InfoButton>
       </div>
 
-      <div class="field">
+      <div class="field" v-if="settings.active.ui.general.showAdvancedOptions">
         <div class="label">Limit autodetection to:</div>
         <div class="select">
-          <select :value="currentAardFrequency" @click="updateAutodetectionLimit($event)">
+          <select :value="currentAardFrequency" @change="updateAutodetectionLimit($event)">
             <option :value="-1">This option was changed in 'advanced' section</option>
             <option :value="0">Unlimited (max. once per video frame)</option>
             <option :value="10">60/s</option>
@@ -51,10 +51,14 @@
             <option :value="5000">Once every 5 seconds</option>
           </select>
         </div>
-        <div class="hint">
-          Autodetection will never run more than once per video frame.
+        <InfoButton v-if="isSamplingRateLow" type="warning">
+          Autodetection features were designed with sampling rates of more than 15 fps in mind.
+          Setting sampling rate too low could result in worse experience when using autodetection
+        </InfoButton>
+        <InfoButton>
+          Autodetection will never run more than once per video frame.<br/><br/>
           Frequent autodetection is necessary if you want want to keep speed/certainty sliders on any option other than the fastest option.
-        </div>
+        </InfoButton>
       </div>
 
       <div class="field">
@@ -78,10 +82,6 @@
     <!-- SUBTITLE HANDLING -->
     <div class="settings-segment">
       <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Subtitle handling</h3>
-      <div class="warning-area">
-        Subtitle detection is experimental to high heaven.
-      </div>
-
       <div class="field">
         <div class="label">Subtitle handling strategy:</div>
         <div class="select">
@@ -180,18 +180,18 @@
     </div>
 
 
-    <div class="settings-segment">
+    <div class="settings-segment" v-if="settings.active.ui.general.showAdvancedOptions">
       <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Advanced options</h3>
       <div class="field">
         <div class="label">Maximum allowed vertical video misalignment:</div>
         <div class="input">
           <input v-model="aardSettings.letterboxOrientationScan.maxLetterboxOffset" />
         </div>
-        <div class="hint">
+        <InfoButton>
           Ultrawidify detects letterbox only if video is vertically centered. Some people are bad at vertically
           centering the content, though. This is how off-center the video can be before autodetection will
           refuse to crop it (% of total height).
-        </div>
+        </InfoButton>
       </div>
 
       <div class="field">
@@ -280,7 +280,7 @@
 
     <div v-if="settings.active.ui.devMode" class="settings-segment w-full">
       <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Debug options</h3>
-      <div class="flex flex-row w-full gap-2">
+      <div class="flex flex-row w-full gap-2 pt-2">
         <div class="grow flex flex-col gap-2">
           <div>
             <button v-if="eventBus" @click="eventBus?.send('aard-enable-debug', true)">Show debug overlay</button>

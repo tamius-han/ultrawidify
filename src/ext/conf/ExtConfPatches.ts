@@ -901,15 +901,9 @@ const ExtensionConfPatch = Object.freeze([
   }, {
     forVersion: '7.1.5',
     updateFn: (userOptions: SettingsInterface, defaultOptions, logger?) => {
-      // allowedArVariance used to be a fraction of aspect ratio. It is now a number of lines
-      // (edge movement on sample canvas), so we convert the old value using sample canvas height.
-      const oldVariance = userOptions.aard.allowedArVariance;
-      const sampleHeight = userOptions.aard.canvasDimensions?.sampleCanvas?.height ?? defaultOptions.aard.canvasDimensions.sampleCanvas.height;
-      userOptions.aard.allowedArVariance = (typeof oldVariance === 'number' && oldVariance > 0 && oldVariance < 1)
-        ? Math.max(1, Math.round(oldVariance * sampleHeight))
-        : defaultOptions.aard.allowedArVariance;
-
-      userOptions.aard.transitions = JSON.parse(JSON.stringify(defaultOptions.aard.transitions));
+      userOptions.aard.allowedArVariance = defaultOptions.aard.allowedArVariance;
+      userOptions.aard.transitions = defaultOptions.aard.transitions;
+      userOptions.ui.general = defaultOptions.ui.general;
     }
   }
 

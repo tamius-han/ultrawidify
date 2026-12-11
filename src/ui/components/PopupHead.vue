@@ -11,30 +11,30 @@
         ></SupportLevelIndicator>
       </div>
     </div>
-    <div class="pt-4 pb-2 flex flex-col justify-start mr-8">
+    <div class="pt-2 pb-2 flex flex-col justify-start mr-8">
       <div class="
         flex flex-row
-        font-semibold
+        font-semibold text-[1rem]
       ">
         <div
           class="
-            pl-3 pr-4 py-2 flex flex-row items-center
+            pl-3 pr-4 py-1.5 flex flex-row items-center
             bg-black text-stone-400 border border-stone-500
             hover:text-white hover:border-white
           "
           @click="showInPlayerUi()"
         >
-          <mdicon name="cog" size="24" class="mr-1"></mdicon>
+          <mdicon name="cog" size="22" class="mr-1"></mdicon>
           Open settings window
         </div>
         <div class="
           dropdown-parent
           relative
-          py-2 bg-black text-stone-400 border border-stone-500
+          py-1.5 bg-black text-stone-400 border border-stone-500
           hover:text-white hover:border-white
           transition-transform duration-100
         ">
-          <mdicon name="chevron-down" size="24" class="group-hover:rotate-90"></mdicon>
+          <mdicon name="chevron-down" size="22" class="group-hover:rotate-90"></mdicon>
           <div
             class="
               open-settings-popup
@@ -58,6 +58,17 @@
           </div>
         </div>
       </div>
+      <label
+        v-if="settings?.active?.ui?.general"
+        class="mt-2 flex flex-row items-center gap-2 cursor-pointer text-[0.9rem] text-stone-400 hover:text-white"
+      >
+        <input
+          v-model="settings.active.ui.general.showAdvancedOptions"
+          type="checkbox"
+          @change="settings.saveWithoutReload({suppressBanner: true})"
+        >
+        <span>Show advanced options</span>
+      </label>
     </div>
   </div>
 </template>

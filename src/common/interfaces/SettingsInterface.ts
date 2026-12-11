@@ -261,6 +261,9 @@ interface SettingsInterface {
     popup: PopupUIOptions,
     devMode?: boolean,
     dev: DevUiConfig,
+    general: {
+      showAdvancedOptions: boolean
+    }
   }
 
   restrictions?: RestrictionsSettings;
