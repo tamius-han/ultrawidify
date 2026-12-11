@@ -12,4 +12,5 @@ export interface Ar {
   ratio?: number,
   variant?: ArVariant,
   offset?: number,
+  transitionTime?: number,  // if set, change is applied via CSS transition lasting this many ms
 }

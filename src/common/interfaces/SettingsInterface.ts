@@ -149,6 +149,20 @@ export interface AardSettings {
     deltaTolerance: number,    // tolerance (%)
   },
 
+  transitions: {
+    enabled: boolean;
+    microCorrections: {         // apply smooth transition on corrections below the allowedArVariance
+      enabled: boolean,
+      stableFor: number,        // IF new aspect ratio has been stable for this many ms
+      transitionTime: number,   // length of transition (lines on sample canvas)
+    },
+    smallCorrections: {          // apply smooth transitions on small transitions (which are larger than micro corrections)
+      enabled: boolean,
+      maxDelta: number,          // maximum allowed change for small corrections
+      transitionTime: number,    // length of transition (lines on sample canvas)
+    }
+  }
+
   polling: {
     runInBackgroundTabs: AardPollingOptions;
     runOnSmallVideos: AardPollingOptions;
@@ -164,7 +178,7 @@ export interface AardSettings {
   subtitles: AardSubtitleScanOptions,
 
   disabledReason: string,     // if automatic aspect ratio has been disabled, show reason
-  allowedArVariance: number,  // amount by which old ar can differ from the new (1 = 100%)
+  allowedArVariance: number,  // amount by which old ar can differ from the new (in lines on sample canvas — top edge movement + bottom edge movement)
   timers: {                   // autodetection frequency
     playing: number,            // while playing
     playingReduced: number,     // while video/player element has insufficient size
