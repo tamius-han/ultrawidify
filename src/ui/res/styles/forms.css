@@ -85,12 +85,38 @@
   }
 
 
-  input {
-    max-width: 5rem;
+  /* selectors are doubled to beat `.field .input` sizing */
+  input, input.input {
+    /* 5 digits + unit label */
+    min-width: 7.5rem;
+    max-width: max(25%, 7.5rem);
+    width: max(25%, 7.5rem);
+    flex: 0 0 auto;
+    text-align: right;
   }
 
-  input[type=range] {
+  /* unit is a regular flex item, so the input can't run under it */
+  .unit {
+    position: static;
+    transform: none;
+    flex: 0 0 auto;
+    align-self: center;
+    white-space: nowrap;
+    padding-left: 0.25rem;
+    margin: 0;
+    margin-bottom: -0.5rem;
+  }
+
+  input[type=range], input.input[type=range] {
+    min-width: 0;
     max-width: none;
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  &:not(:has(input[type=range])) input, &:not(:has(input[type=range])) input.input {
+    max-width: none;
+    flex: 1 1 auto;
   }
 }
 
@@ -140,6 +166,7 @@
       @apply bg-stone-950 border border-primary-800 text-white px-4 py-1;
 
       min-width: 12px;
+      width: 100%;
       max-width: 100%;
 
       outline: none;
@@ -184,4 +211,8 @@
   &.error {
     color: #f41;
   }
+}
+
+input[type=checkbox], input[type=range], input[type=radio] {
+  accent-color: var(--color-primary-400);
 }
