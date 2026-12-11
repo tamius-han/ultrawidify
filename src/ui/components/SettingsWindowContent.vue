@@ -547,7 +547,10 @@ export default defineComponent({
       }
       &.highlight-tab:not(.active) {
         .main-tab {
-          @apply bg-gradient-to-r from-transparent to-primary-300/25;
+          @apply bg-gradient-to-r from-transparent to-primary-300/10;
+        }
+        .icon-container {
+          @apply text-primary-300;
         }
       }
       &.disabled {
