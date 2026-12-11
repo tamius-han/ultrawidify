@@ -1,14 +1,11 @@
 <template>
   <p class="mb-4">Full changelog for older versions <a href="https://github.com/tamius-han/ultrawidify/blob/master/CHANGELOG.md" target="_blank">is available here</a>.</p>
 
-  <p>Changes in version <b class="font-semibold text-primary-400">7.1.5</b>:</p>
+  <p>Changes in version <b class="font-semibold text-primary-400">7.2.0</b>:</p>
   <ul>
+    <li>Added smooth transitions when automatic aspect ratio makes small adjustments.</li>
     <li>Subtitles should reset aspect ratio only if they're detected outside the currently cropped area</li>
     <li>Crop reset due to subtitle detection should always force `Fit` (contain) cropping mode.</li>
-  </ul>
-
-  <p>Changes in version <b class="font-semibold text-primary-400">7.1.4</b>:</p>
-  <ul>
     <li>
       Frames are now analyzed even when windowboxing is detected.
       If subtitles are detected, subtitles are handled accordingly.

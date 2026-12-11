@@ -2,10 +2,17 @@
 
 ## v7.x
 
-### v7.1.5
+### v7.2.0
 
+* Added smooth transitions when aspect ratio autodetection makes small changes to aspect ratio.
 * Subtitles should reset aspect ratio only if they're detected outside the currently cropped area
 * Crop reset due to subtitle detection should always force `Fit` (contain) cropping mode.
+
+Since Firefox & Edge skipped 7.1.4, and since Chrome only had this version _very_ briefly, extension UI
+attributed 7.1.4 this release.
+
+This was initially intended to be 7.1.5, but smooth transitions are a bit too big to fit in a "shame" release 
+(and changes 7.1.4 also went beyond "shame fixes", so increasing the middle number felt appropriate).
 
 ### v7.1.4
 
