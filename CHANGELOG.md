@@ -2,6 +2,11 @@
 
 ## v7.x
 
+### v7.1.5
+
+* Subtitles should reset aspect ratio only if they're detected outside the currently cropped area
+* Crop reset due to subtitle detection should always force `Fit` (contain) cropping mode.
+
 ### v7.1.4
 
 * Frames are now analyzed even when windowboxing is detected. If subtitles are detected, subtitles are handled accordingly. If detected aspect ratio implies letterbox/pillarbox has shrunk, aspect ratio is reset.
