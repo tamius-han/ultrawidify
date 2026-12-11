@@ -55,7 +55,11 @@ export class Aard {
   private eventBusCommands = {
     'uw-environment-change': {
       function: (newEnvironment: ExtensionEnvironment) => {
-        // console.log('received extension environment:', newEnvironment, 'player env:', this.videoData?.player?.environment);
+        // This event also fires on every player resize. Restarting a running Aard resets the resizer's
+        // last aspect ratio to the file's ratio, which briefly un-crops the video.
+        if (this.status.aardActive) {
+          return;
+        }
         this.startCheck();
       }
     },
