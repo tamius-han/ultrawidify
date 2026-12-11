@@ -243,11 +243,24 @@ export class Aard {
     }
   }
 
-  private hideDebugCanvas() {
+  public hideDebugCanvas() {
     if (this.debugConfig.debugUi) {
       this.debugConfig?.debugUi.destroyContainer();
       this.debugConfig.debugUi = undefined;
     }
+  }
+
+  public async closeAndDisableDebugOverlay() {
+    const config = this.settings.active.ui.dev.aardDebugOverlay;
+    const previous = config.showOnStartup;
+    config.showOnStartup = false;
+    try {
+      await this.settings.saveWithoutReload();
+    } catch (error) {
+      config.showOnStartup = previous;
+      throw error;
+    }
+    this.hideDebugCanvas();
   }
   //#endregion
 

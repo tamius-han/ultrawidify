@@ -1,9 +1,11 @@
 import { AardTestResult_SubtitleRegion, AardTestResultFlags, AardTestResults } from '@src/ext/module/aard/interfaces/aard-test-results.interface';
 import { AardSettings, AardSubtitleScanOptions } from '@src/common/interfaces/SettingsInterface';
+import { LetterboxOrientation } from '../enums/letterbox-orientation.enum';
 import template from './debug-results.component.html?raw';
 
 const PERF_ROWS = ['current', 'average', 'low'] as const;
 type PerfRow = typeof PERF_ROWS[number];
+type PerformanceMode = 'tldr' | 'basic' | 'advanced';
 
 export class AardDebugResults {
 
@@ -16,6 +18,7 @@ export class AardDebugResults {
   }
 
   private elements: any;
+  public performanceMode: PerformanceMode = 'advanced';
 
   setOpacity(percent: 100 | 50 | 0) {
     this.element.dataset.opacity = `${percent}`;
@@ -30,7 +33,7 @@ export class AardDebugResults {
     }
   }
 
-  constructor() {
+  constructor(onPerformanceModeChange: () => void) {
     this.element = document.createElement('div');
     this.element.innerHTML = template;
 
@@ -39,10 +42,32 @@ export class AardDebugResults {
     });
     this.setOpacity(100);
 
+    this.element.dataset.performanceMode = this.performanceMode;
+    this.element.querySelectorAll<HTMLButtonElement>('[data-performance-mode-button]').forEach(btn => {
+      btn.onclick = () => {
+        const mode = btn.dataset.performanceModeButton;
+        if (mode !== 'tldr' && mode !== 'basic' && mode !== 'advanced') {
+          throw new Error(`Unknown performance mode: ${mode}`);
+        }
+        this.performanceMode = mode;
+        this.element.dataset.performanceMode = mode;
+        this.element.querySelectorAll<HTMLButtonElement>('[data-performance-mode-button]').forEach(button => {
+          const selected = button.dataset.performanceModeButton === mode;
+          button.setAttribute('aria-pressed', `${selected}`);
+          button.style.fontWeight = selected ? 'bold' : '';
+        });
+        onPerformanceModeChange();
+      };
+    });
+    const advancedButton = this.element.querySelector<HTMLButtonElement>('[data-performance-mode-button="advanced"]');
+    advancedButton.style.fontWeight = 'bold';
+
     this.elements = {
       status: {
         noLetterbox: this.element.querySelector('#uw-aard-debug_aard-status_no-letterbox') as HTMLElement,
-        doubleLetterbox: this.element.querySelector('#uw-aard-debug_aard-status_double-letterbox') as HTMLElement,
+        letterbox: this.element.querySelector('#uw-aard-debug_aard-status_letterbox') as HTMLElement,
+        pillarbox: this.element.querySelector('#uw-aard-debug_aard-status_pillarbox') as HTMLElement,
+        windowbox: this.element.querySelector('#uw-aard-debug_aard-status_windowbox') as HTMLElement,
         arStable: this.element.querySelector('#uw-aard-debug_aard-status_ar-stable') as HTMLElement,
         arDeltaStable: this.element.querySelector('#uw-aard-debug_aard-status_ar-delta-stable') as HTMLElement,
         arUnstable: this.element.querySelector('#uw-aard-debug_aard-status_ar-unstable') as HTMLElement,
@@ -140,7 +165,7 @@ export class AardDebugResults {
       const rowTimes = times[row];
       const cache = this.perfTextCache[row];
 
-      if (barHtml[row] !== undefined) {
+      if (this.performanceMode !== 'tldr' && barHtml[row] !== undefined) {
         this.setHtml(this.elements.performance.bars[row], barHtml[row]);
       }
 
@@ -153,7 +178,7 @@ export class AardDebugResults {
         }
       }
 
-      if (appendToGraph) {
+      if (this.performanceMode === 'advanced' && appendToGraph) {
         this.drawPerformanceGraph(this.elements.performance.graphs[row], rowTimes);
       }
     }
@@ -241,7 +266,9 @@ export class AardDebugResults {
   // Tracks of combined lines: index = 0-based track slot within the line
   private readonly TRACK_SLOTS: Record<string, number> = {
     noLetterbox: 0,
-    doubleLetterbox: 1,
+    letterbox: 1,
+    pillarbox: 2,
+    windowbox: 3,
     arStable: 0,
     arDeltaStable: 1,
     arUnstable: 2,
@@ -292,9 +319,10 @@ export class AardDebugResults {
         // Equal integer track heights; the remainder becomes top/bottom padding
         const trackHeight = Math.floor(available / trackCount);
         const padding = Math.floor((available - trackHeight * trackCount) / 2);
+        const height = key === 'noLetterbox' ? 2 : trackHeight;
         rects[key] = {
-          y: Math.round(lineRect.top - rowRect.top + TRACK_INSET + padding + this.TRACK_SLOTS[key] * trackHeight),
-          height: trackHeight,
+          y: Math.round(lineRect.top - rowRect.top + TRACK_INSET + padding + this.TRACK_SLOTS[key] * trackHeight + (trackHeight - height) / 2),
+          height,
         };
       } else {
         const rect = el.getBoundingClientRect();
@@ -352,11 +380,18 @@ export class AardDebugResults {
     this.chartX = (this.chartX + 1) % width;
   }
 
-  updateStatus(flags: AardTestResultFlags, timers: any) {
-    this.elements.status.noLetterbox.classList.toggle('on', flags.noLetterbox);
-    this.elements.status.noLetterbox.classList.toggle('off', !flags.noLetterbox);
-    this.elements.status.doubleLetterbox.classList.toggle('on', flags.doubleLetterbox);
-    this.elements.status.doubleLetterbox.classList.toggle('off', !flags.doubleLetterbox);
+  updateStatus(testResults: AardTestResults, timers: any) {
+    const flags: AardTestResultFlags = testResults.flags;
+    for (const [key, orientation] of [
+      ['noLetterbox', LetterboxOrientation.NotLetterbox],
+      ['letterbox', LetterboxOrientation.Letterbox],
+      ['pillarbox', LetterboxOrientation.Pillarbox],
+      ['windowbox', LetterboxOrientation.Windowbox],
+    ] as const) {
+      const active = testResults.letterboxOrientation === orientation;
+      this.elements.status[key].classList.toggle('on', active);
+      this.elements.status[key].classList.toggle('off', !active);
+    }
     this.elements.status.arStable.classList.toggle('on', flags.arStable);
     this.elements.status.arStable.classList.toggle('off', !flags.arStable);
     this.elements.status.arDeltaStable.classList.toggle('on', flags.arDeltaStable);

@@ -23,10 +23,19 @@
         opacity: 0.5;
         flex-grow: 1;
         padding-right: 2rem;
+
       }
 
       .indicator {
         width: auto !important;
+      }
+
+      &.condensed {
+        gap: 0.25rem;
+
+        .uw-aard-debug_chart-line-label {
+          padding-right: 0.5rem;
+        }
       }
     }
   }
@@ -102,6 +111,36 @@
     }
   }
 
+  .uw-aard-debug_performance-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  [data-performance-mode="tldr"] .uw-aard-debug_performance-bars,
+  [data-performance-mode="tldr"] .uw-aard-debug_performance-graph,
+  [data-performance-mode="basic"] .uw-aard-debug_performance-graph {
+    display: none;
+  }
+
+  [data-performance-mode="tldr"] .uw-aard-debug_performance-rows {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  [data-performance-mode="tldr"] .uw-aard-debug_performance-rows .uw-aard-debug-chart-row,
+  [data-performance-mode="basic"] .uw-aard-debug_performance-rows .uw-aard-debug-chart-row {
+    width: auto;
+    justify-content: flex-start;
+  }
+
+  [data-performance-mode="tldr"] .uw-aard-debug_performance-rows .uw-aard-debug-chart-label,
+  [data-performance-mode="basic"] .uw-aard-debug_performance-rows .uw-aard-debug-chart-label {
+    height: auto !important;
+    align-items: flex-start !important;
+  }
+
 
 </style>
 <div class="uw-aard-debug-window_handle" style="cursor: move; background: #222; color: #fff; padding: 0.5rem 1rem; font-size: 16px; user-select: none; display: flex; align-items: center; gap: 0.5rem;">
@@ -113,8 +152,13 @@
 </div>
 <div class="uw-aard-debug-content" style="display: flex; flex-direction: column; overflow: hidden; padding: 1rem;">
 
-  <div class="segment-title">Performance:</div>
-  <div style="padding: 0.5rem; font-size: 12px; color: #aaa;">
+  <div class="segment-title uw-aard-debug_performance-heading">
+    <span>PERFORMANCE:</span>
+    <button data-performance-mode-button="tldr" aria-pressed="false">TL;DR</button>
+    <button data-performance-mode-button="basic" aria-pressed="false">Basic</button>
+    <button data-performance-mode-button="advanced" aria-pressed="true">Advanced</button>
+  </div>
+  <div class="uw-aard-debug_performance-bars" style="padding: 0.5rem; font-size: 12px; color: #aaa;">
     <div style="display: flex; flex-direction: row; min-height: 16px;">
       <div style="width: 120px">Current:</div>
       <div id="uw-aard-debug_performance-current" style="flex-grow: 1;"></div>
@@ -129,6 +173,7 @@
     </div>
   </div>
 
+  <div class="uw-aard-debug_performance-rows">
   <div class="uw-aard-debug-chart-row">
     <div class="uw-aard-debug-chart-label" style="flex: 1 1; display: flex; flex-direction: column; height: 6rem; justify-content: flex-end; align-items: end;">
       <div>Current</div>
@@ -156,7 +201,7 @@
         </div>
       </div>
     </div>
-    <div class="uw-aard-debug-chart" style="height: 6rem;">
+    <div class="uw-aard-debug-chart uw-aard-debug_performance-graph" style="height: 6rem;">
       <canvas id="uw-aard-debug_performance-current-graph" style="display: block; width: 100%; height: 100%;"></canvas>
     </div>
   </div>
@@ -188,7 +233,7 @@
         </div>
       </div>
     </div>
-    <div class="uw-aard-debug-chart" style="height: 6rem;">
+    <div class="uw-aard-debug-chart uw-aard-debug_performance-graph" style="height: 6rem;">
       <canvas id="uw-aard-debug_performance-average-graph" style="display: block; width: 100%; height: 100%;"></canvas>
     </div>
   </div>
@@ -220,19 +265,24 @@
         </div>
       </div>
     </div>
-    <div class="uw-aard-debug-chart" style="height: 6rem;">
+    <div class="uw-aard-debug-chart uw-aard-debug_performance-graph" style="height: 6rem;">
       <canvas id="uw-aard-debug_performance-low-graph" style="display: block; width: 100%; height: 100%;"></canvas>
     </div>
+  </div>
   </div>
 
   <div class="segment-title">SCAN REPORT:</div>
   <div class="uw-aard-debug-chart-row">
     <div style="display: flex; flex-direction: column; gap: 1rem; padding: 0.5rem;">
-      <div class="uw-aard-debug_chart-line">
-        <div class="uw-aard-debug_chart-line-label">Letterbox:</div>
-        <div id="uw-aard-debug_aard-status_no-letterbox"        class="indicator off">none</div>
+      <div class="uw-aard-debug_chart-line condensed">
+        <div class="uw-aard-debug_chart-line-label">Bars:</div>
+        <div id="uw-aard-debug_aard-status_no-letterbox"        class="indicator off problem">none</div>
         &middot;
-        <div id="uw-aard-debug_aard-status_double-letterbox"    class="indicator off uncertain">window</div>
+        <div id="uw-aard-debug_aard-status_letterbox"        class="indicator off">letterbox</div>
+        &middot;
+        <div id="uw-aard-debug_aard-status_pillarbox"        class="indicator off marginal">pillarbox</div>
+        &middot;
+        <div id="uw-aard-debug_aard-status_windowbox"    class="indicator off uncertain">window</div>
       </div>
       <div class="uw-aard-debug_chart-line">
         <div class="uw-aard-debug_chart-line-label">AR:</div>

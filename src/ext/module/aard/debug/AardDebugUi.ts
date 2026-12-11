@@ -11,16 +11,18 @@ export class AardDebugUi {
   aard: Aard;
 
   uiAnchorElement: HTMLDivElement;
+  private shadow!: ShadowRoot;
   pauseOnArCheck: boolean = false;
 
   uiVisibility: any = {};
-  debugResults: AardDebugResults = new AardDebugResults();
+  debugResults: AardDebugResults = new AardDebugResults(() => this.updatePerformanceResults(false));
 
   constructor(aard: Aard) {
     this.aard = aard;
 
     this.uiVisibility = {
-      detectionDetails: aard.settings.active.ui.dev.aardDebugOverlay.showDetectionDetails
+      //                 vvvv vvv vvv vvvvv vvvv v bralnem kotičku se losamo ts napak
+      detectionDetails: ((this.aard as any).settings as Settings).active.ui.dev.aardDebugOverlay.showDetectionDetails
     };
 
     (window as any).ultrawidify_uw_aard_debug_tools = {
@@ -37,12 +39,15 @@ export class AardDebugUi {
 
     const div = document.createElement('div');
     div.id = 'uw-aard-debug-ui-container';
-    div.innerHTML = `
-     <div style="
-        position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; display: flex; flex-direction: column; pointer-events: none; z-index: 9999; font-size: 16px; font-family: 'Overpass Mono', monospace;
+    div.style.setProperty('all', 'initial', 'important');
+    div.style.setProperty('direction', 'ltr', 'important');
+    this.shadow = div.attachShadow({mode: 'open'});
+    this.shadow.innerHTML = `
+     <div class="uw-aard-debug-root" style="
+        position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; display: flex; flex-direction: column; pointer-events: none; z-index: 9999; font-size: 16px; font-family: 'Overpass Mono', monospace; color: #ccc;
       ">
           <style>
-            #${div.id} {
+            .uw-aard-debug-root {
               overflow: hidden;
 
               .indicator {
@@ -129,6 +134,8 @@ export class AardDebugUi {
               <button id="uw-aard-debug_hide-detection-details">Hide det. details</button>
             </div>
             <button id="uw-aard-debug-ui_close-overlay">Close overlay</button>
+            <button id="uw-aard-debug-ui_disable-overlay">Close &amp; disable overlay</button>
+            <div id="uw-aard-debug-ui_disable-error" role="alert" style="color: #f66;"></div>
           </div>
         </div>
 
@@ -136,25 +143,24 @@ export class AardDebugUi {
           <div class="uw-aard-debug-window" data-title="AARD IN" style="position: fixed; left: 0; top: 8rem; pointer-events: all; background: #000; border: 1px solid #fa6;">
             <div class="uw-aard-debug-window_handle" style="cursor: move; background: #222; color: #fff; padding: 0.5rem 1rem; font-size: 16px; user-select: none;">AARD IN</div>
             <div id="uw-aard-debug_aard-sample-canvas" style="min-width: 640px"></div>
-            <div>
-              <button id="uw-aard-debug-ui_enable-stop-on-change"  style="">Pause video on aspect ratio change</button>
-              <button id="uw-aard-debug-ui_disable-stop-on-change" style="display: none">Stop pausing video on aspect ratio change</button>
-              <button id="uw-aard-debug-ui_resume-video"           >Resume video</button>
-              <button id="uw-aard-debug-ui_enable-step"            >Run ARD once</button>
-              <button id="uw-aard-debug-ui_enable-step-nocache"    >Run ARD (bypass cache)</button>
-            </div>
           </div>
 
           <div id="uw-aard-window_debug-stats" class="uw-aard-debug-window" data-title="Debug results" style="position: fixed; left: 700px; top: 8rem; pointer-events: all; background: #000; color: #ccc; border: 1px solid #fa6;">
-
           </div>
 
-          <div class="uw-aard-debug-window" data-title="AARD RESULT" style="position: fixed; left: 1200px; top: 8rem; pointer-events: all; background: #000; border: 2px dotted #142;">
+          <div id="uw-aard-debug-ui_result" class="uw-aard-debug-window" data-title="AARD RESULT" style="position: fixed; left: 1200px; top: 8rem; pointer-events: all; background: #000; border: 2px dotted #142;">
             <div class="uw-aard-debug-window_handle" style="cursor: move; background: #222; color: #fff; padding: 0.5rem 1rem; font-size: 16px; user-select: none; display: flex; align-items: center; gap: 0.5rem;">
               <span style="flex-grow: 1">AARD RESULT</span>
               <button id="uw-aard-debug-ui_zoom-1">x1</button>
               <button id="uw-aard-debug-ui_zoom-2">x2</button>
               <button id="uw-aard-debug-ui_zoom-3">x3</button>
+            </div>
+            <div style="white-space: nowrap; overflow-x: auto;">
+              <button id="uw-aard-debug-ui_enable-stop-on-change"  style="">Pause video on aspect ratio change</button>
+              <button id="uw-aard-debug-ui_disable-stop-on-change" style="display: none">Stop pausing video on aspect ratio change</button>
+              <button id="uw-aard-debug-ui_resume-video"           >Resume video</button>
+              <button id="uw-aard-debug-ui_enable-step"            >Run ARD once</button>
+              <button id="uw-aard-debug-ui_enable-step-nocache"    >Run ARD (bypass cache)</button>
             </div>
             <div id="uw-aard-debug_aard-output" style="zoom: 1; image-rendering: pixelated;"></div>
             <div style="display: flex; flex-direction: row; gap: 2rem; flex-wrap: wrap; color: #999; font-size: 1rem;">
@@ -170,26 +176,40 @@ export class AardDebugUi {
     document.body.appendChild(div);
     this.uiAnchorElement = div;
 
-    const statsWindow = div.querySelector<HTMLDivElement>('#uw-aard-window_debug-stats');
+    const statsWindow = this.shadow.querySelector<HTMLDivElement>('#uw-aard-window_debug-stats');
     statsWindow?.appendChild(this.debugResults.element);
 
-    document.getElementById('uw-aard-debug-ui_enable-stop-on-change').onclick = () => this.changePauseOnCheck(true);
-    document.getElementById('uw-aard-debug-ui_disable-stop-on-change').onclick = () => this.changePauseOnCheck(false);
-    document.getElementById('uw-aard-debug-ui_resume-video').onclick = () => this.resumeVideo();
-    document.getElementById('uw-aard-debug-ui_enable-step').onclick = () => this.aard.step();
-    document.getElementById('uw-aard-debug-ui_enable-step-nocache').onclick = () => this.aard.step({noCache: true});
-    document.getElementById('uw-aard-debug-ui_close-overlay').onclick = () => (this.aard as any).hideDebugCanvas();
-    document.getElementById('uw-aard-debug_show-detection-details').onclick = () => {this.uiVisibility.detectionDetails = true; this.setOverlayVisibility();};
-    document.getElementById('uw-aard-debug_hide-detection-details').onclick = () => {this.uiVisibility.detectionDetails = false; this.setOverlayVisibility();};
+    this.getElement('uw-aard-debug-ui_enable-stop-on-change').onclick = () => this.changePauseOnCheck(true);
+    this.getElement('uw-aard-debug-ui_disable-stop-on-change').onclick = () => this.changePauseOnCheck(false);
+    this.getElement('uw-aard-debug-ui_resume-video').onclick = () => this.resumeVideo();
+    this.getElement('uw-aard-debug-ui_enable-step').onclick = () => this.aard.step();
+    this.getElement('uw-aard-debug-ui_enable-step-nocache').onclick = () => this.aard.step({noCache: true});
+    this.getElement('uw-aard-debug-ui_close-overlay').onclick = () => this.aard.hideDebugCanvas();
+    const disableButton = this.getElement('uw-aard-debug-ui_disable-overlay');
+    if (!(disableButton instanceof HTMLButtonElement)) {
+      throw new Error('Debug overlay disable control is not a button');
+    }
+    disableButton.onclick = async () => {
+      disableButton.disabled = true;
+      try {
+        await this.aard.closeAndDisableDebugOverlay();
+      } catch (error) {
+        console.error('[uw::aard] Failed to disable debug overlay on startup:', error);
+        this.getElement('uw-aard-debug-ui_disable-error').textContent = 'Could not save overlay settings. Please try again.';
+        disableButton.disabled = false;
+      }
+    };
+    this.getElement('uw-aard-debug_show-detection-details').onclick = () => {this.uiVisibility.detectionDetails = true; this.setOverlayVisibility();};
+    this.getElement('uw-aard-debug_hide-detection-details').onclick = () => {this.uiVisibility.detectionDetails = false; this.setOverlayVisibility();};
 
     for (const zoom of [1, 2, 3]) {
-      document.getElementById(`uw-aard-debug-ui_zoom-${zoom}`).onclick = () => {
-        document.getElementById('uw-aard-debug_aard-output').style.zoom = `${zoom}`;
+      this.getElement(`uw-aard-debug-ui_zoom-${zoom}`).onclick = () => {
+        this.setResultZoom(zoom);
       };
     }
 
-    const taskbar = document.getElementById('uw-aard-debug-ui_taskbar');
-    div.querySelectorAll<HTMLElement>('.uw-aard-debug-window').forEach(win => {
+    const taskbar = this.getElement('uw-aard-debug-ui_taskbar');
+    this.shadow.querySelectorAll<HTMLElement>('.uw-aard-debug-window').forEach(win => {
       this.makeDraggable(win);
       win.addEventListener('pointerdown', () => this.bringToFront(win));
       this.bringToFront(win);
@@ -220,13 +240,13 @@ export class AardDebugUi {
   private zCounter = 0;
 
   private positionInitial() {
-    const body = document.getElementById('uw-aard-debug-ui_body');
+    const body = this.getElement('uw-aard-debug-ui_body');
     const previousDisplay = body.style.display;
     body.style.display = 'flex';
 
-    const controls = document.getElementById('uw-aard-debug-ui_controls');
+    const controls = this.getElement('uw-aard-debug-ui_controls');
     const [aardIn, results, aardResult] = Array.from(
-      this.uiAnchorElement.querySelectorAll<HTMLElement>('.uw-aard-debug-window')
+      this.shadow.querySelectorAll<HTMLElement>('.uw-aard-debug-window')
     ).filter(win => win !== controls);
     const gap = 8;
     const top = gap;
@@ -263,7 +283,7 @@ export class AardDebugUi {
   }
 
   private clampWindows = () => {
-    this.uiAnchorElement?.querySelectorAll<HTMLElement>('.uw-aard-debug-window').forEach(win => this.clampWindow(win));
+    this.shadow?.querySelectorAll<HTMLElement>('.uw-aard-debug-window').forEach(win => this.clampWindow(win));
   };
 
   private makeDraggable(win: HTMLElement) {
@@ -297,8 +317,8 @@ export class AardDebugUi {
   changePauseOnCheck(pauseOnChange: boolean) {
     this.pauseOnArCheck = pauseOnChange;
 
-    document.getElementById("uw-aard-debug-ui_enable-stop-on-change").style.display = pauseOnChange ? "none" : "";
-    document.getElementById("uw-aard-debug-ui_disable-stop-on-change").style.display = pauseOnChange ? "" : "none";
+    this.getElement("uw-aard-debug-ui_enable-stop-on-change").style.display = pauseOnChange ? "none" : "";
+    this.getElement("uw-aard-debug-ui_disable-stop-on-change").style.display = pauseOnChange ? "" : "none";
   }
 
   destroyContainer() {
@@ -307,11 +327,30 @@ export class AardDebugUi {
   }
 
   attachCanvases(sample: HTMLCanvasElement, debug: HTMLCanvasElement) {
-    const sampleCanvasParent = document.getElementById('uw-aard-debug_aard-sample-canvas');
+    const sampleCanvasParent = this.getElement('uw-aard-debug_aard-sample-canvas');
     sampleCanvasParent.appendChild(sample);
-    const debugCanvasParent = document.getElementById('uw-aard-debug_aard-output');
+    const debugCanvasParent = this.getElement('uw-aard-debug_aard-output');
     debugCanvasParent.appendChild(debug);
+    this.setResultZoom(1);
     this.positionInitial();
+  }
+
+  private setResultZoom(zoom: number) {
+    const output = this.getElement('uw-aard-debug_aard-output');
+    const canvas = output.querySelector('canvas');
+    if (!canvas) {
+      throw new Error('Debug result canvas is missing');
+    }
+    output.style.zoom = `${zoom}`;
+    this.getElement('uw-aard-debug-ui_result').style.width = `${canvas.width * zoom}px`;
+  }
+
+  private getElement(id: string): HTMLElement {
+    const element = this.shadow.getElementById(id);
+    if (!element) {
+      throw new Error(`Debug overlay element not found: ${id}`);
+    }
+    return element;
   }
 
   resumeVideo() {
@@ -351,6 +390,11 @@ export class AardDebugUi {
   private updateRow(row: PerfRow, perf: AardPerformanceData) {
     const times = this.getStageTimes(perf, this.perfTimes[row]);
     this.perfTimesArg[row] = times;
+
+    if (this.debugResults.performanceMode === 'tldr') {
+      this.perfBarHtml[row] = undefined;
+      return;
+    }
 
     // bar is only rebuilt if any displayed value changed (0.1 ms precision)
     const key = this.perfBarKey[row];
@@ -427,33 +471,7 @@ export class AardDebugUi {
       this.aard.stop();
     }
 
-    // const resultsDiv = document.getElementById('uw-aard-results');
-
-    // const ar = testResults.activeAspectRatio.toFixed(3);
-
-    // let out = `
-    //   LAST STAGE: ${testResults.lastStage}         | black level: ${testResults.blackLevel}, threshold: ${testResults.blackThreshold}
-
-    //   -- ASPECT RATIO
-    //   Active: ${ar}, changed since last check? ${testResults.aspectRatioUpdated}               letterbox width: ${testResults.letterboxWidth} offset ${testResults.letterboxOffset}<br/>
-    //   <sup>(last: ${this._lastAr})</sup>
-
-    //   ${
-    //     timers ?
-    //     `
-    //       Paused until? ${Date.now() < timers?.pauseUntil ? ((timers?.pauseUntil - Date.now()) / 1000) + 's' : 'not paused'};
-    //       <sup>now: ${Date.now()}ms; until:${timers?.pauseUntil}ms; diff: ${(+timers?.pauseUntil - Date.now())} </sup>
-    //     ` :
-    //     `- timers are missing -`
-    //   }
-
-    //   image in black level probe (aka "not letterbox"): ${testResults.notLetterbox}
-    // `;
-    // this._lastAr = ar;
-
-    // resultsDiv.innerHTML = out;
-
-    this.debugResults.updateStatus(testResults.flags, timers);
+    this.debugResults.updateStatus(testResults, timers);
     if (forceChartUpdate || !(this.aard as any).video?.paused) {
       this.debugResults.updateChart();
       this.debugResults.updateAr(testResults, timers?.pauseUntil > Date.now());
@@ -470,9 +488,9 @@ export class AardDebugUi {
   }
 
   private setOverlayVisibility() {
-    document.getElementById('uw-aard-debug-ui_body').style.display = this.uiVisibility.detectionDetails ? 'flex' : 'none';
-    document.getElementById('uw-aard-debug_hide-detection-details').style.display = this.uiVisibility.detectionDetails ? '' : 'none';
-    document.getElementById('uw-aard-debug_show-detection-details').style.display = this.uiVisibility.detectionDetails ? 'none' : '';
+    this.getElement('uw-aard-debug-ui_body').style.display = this.uiVisibility.detectionDetails ? 'flex' : 'none';
+    this.getElement('uw-aard-debug_hide-detection-details').style.display = this.uiVisibility.detectionDetails ? '' : 'none';
+    this.getElement('uw-aard-debug_show-detection-details').style.display = this.uiVisibility.detectionDetails ? 'none' : '';
   }
 }
 
