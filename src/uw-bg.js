@@ -31,12 +31,11 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   const lastVersion = details.previousVersion ?? '0.0.0';
 
   let showUpdatePage = false;
-  if (
-    isSemverLess(lastVersion, '7.0.0')  // show update page if last version is less than this
-  ) {
+
+  // show update page if last version is less than this
+  if ( isSemverLess(lastVersion, '7.0.0')) {
     showUpdatePage = true;
   }
-
 
   let hash;
 
@@ -44,7 +43,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     hash = "installed";
     showUpdatePage = true; // always show page on install
   } else if (details.reason === "update") {
-    hash = "updated";
+    hash = "updated?fromVersion=" + lastVersion;
   } else {
     return; // "chrome_update", "shared_module_update"
   }
