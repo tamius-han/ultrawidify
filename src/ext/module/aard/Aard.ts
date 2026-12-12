@@ -2349,13 +2349,11 @@ not windowboxd: ${this.testResults.letterboxOrientation !== LetterboxOrientation
     const front = this.testResults.aspectRatioCheck.frontCandidate;
     const back = this.testResults.aspectRatioCheck.backCandidate;
 
-    // without transitions, we compare aspect ratios. Allowed variance is converted to a fraction
-    // of the visible area
     const visibleLines = back - front;
     const arVariance = visibleLines > 0 ? variance / visibleLines : variance;
 
     let shouldApply = (diff / maxRatio) > arVariance || !!options?.forceReset;
-    let transitionTime: number | undefined;
+    let transitionTime: number | undefined = options?.forceReset ? 0 : undefined;
 
     const transitions = this.settings.active.aard.transitions;
 

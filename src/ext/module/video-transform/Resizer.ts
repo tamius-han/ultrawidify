@@ -81,6 +81,7 @@ class Resizer {
   };
 
   private pendingAr?: {ar: Ar, lastAr?: Ar};
+  private transitionSuppressed = false;
 
   _lastAr: Ar = {type: AspectRatioType.Initial};
   set lastAr(x: Ar) {
@@ -364,7 +365,10 @@ class Resizer {
     }
 
     // Only update aspect ratio if there's a difference between the old and the new state
-    if (!this.lastAr || ar.type !== this.lastAr.type || ar.ratio !== this.lastAr.ratio || ar.variant !== this.lastAr.variant) {
+    if (
+      !this.lastAr || ar.type !== this.lastAr.type || ar.ratio !== this.lastAr.ratio || ar.variant !== this.lastAr.variant
+      || (ar.transitionTime === 0 && !this.transitionSuppressed)
+    ) {
       this.setAr(ar);
     }
   }
@@ -1110,10 +1114,12 @@ class Resizer {
       }
     }
 
-    const styleString = `${this.buildStyleString(styleArray)}${extraStyleString || ''}`; // string returned by buildStyleString() should end with ; anyway
+    // Override both the previous rule and site CSS when a reset must cancel transitions.
+    const styleString = `${this.buildStyleString(styleArray)}${extraStyleString || ''}${transitionTime === 0 ? ';transition: none !important;' : ''}`;
 
     // build style string back
     this.setStyleString(styleString);
+    this.transitionSuppressed = transitionTime === 0;
   }
 
   setStyleString (styleString) {
