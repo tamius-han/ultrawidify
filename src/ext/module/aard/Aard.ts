@@ -1468,7 +1468,6 @@ export class Aard {
     const topUncertain = hasTopSubtitle && ssrRegions.top.subtitlesUnstable;
     const bottomUncertain = hasBottomSubtitle && ssrRegions.bottom.subtitlesUnstable;
     if ((hasTopSubtitle && !topUncertain) || (hasBottomSubtitle && !bottomUncertain)) {
-      console.log('subtitles confirmed!')
       this.testResults.flags.subtitlesConfirmed = true;
       this.testResults.flags.subtitlesUncertain = topUncertain || bottomUncertain;
       this.testResults.flags.noSubtitles = false;
@@ -1605,7 +1604,7 @@ export class Aard {
       imageCertaintyScore = 0;
       sampleTotalBrightness = 0;
 
-      if (lastScannedLines[0] === lastScannedLines[1]) {
+      if (lastScannedLines[0] === lastScannedLines[1] && !finalRun) {
         // console.warn("we are scanning same row as before. This shouldn't happen.");
         continue outerLoop;
       }
@@ -1620,7 +1619,6 @@ export class Aard {
       // we get this far into the scan, we are a) past the halfway point and b) even if we weren't,
       // the chances of finding a valid aspect ratio this far in wouldn't be particularly high.
       if (++outerIteration > h) {
-        // console.warn('[ultrawidify|aard::subtitleScanRegionLinear] — scan got stuck in an infinite loop. This shouldn\'t happen.');
         results.imageUncertain = true;
         break outerLoop;
       }
@@ -1923,11 +1921,12 @@ export class Aard {
 
       // we can mark blank lines almost for free
       blankCheck:
-      {
-        if (isBlank) {
-          continue outerLoop;
-        }
-        if (mem.darkPhases[changeCountIndex] === 1 && mem.darkPhases[0] > lineLength * 0.95) {
+      { // if blank OR blank enough
+        if (isBlank || mem.darkPhases[changeCountIndex] === 1 && mem.darkPhases[0] > lineLength * 0.95) {
+          if (finalRun) {
+            // we have just confirmed our results. firstImage was already set earlier
+            break outerLoop;
+          }
           continue outerLoop;
         }
       }
@@ -2136,7 +2135,7 @@ export class Aard {
           break outerLoop;
         }
 
-        const parRow = (searchRow + 3) * scanSpacing;
+        const parRow = -(searchRow + 3) * scanSpacing;
 
         if (scanSpacing > 0) {
           if (results.firstImage === -1 || searchRow < results.firstImage) {
@@ -2148,7 +2147,7 @@ export class Aard {
             // is uncertain.
             if (scanSpacing === 1 && parRow >= 0) {
               if (this.mem.imageCertaintyCache[parRow] < 0) {
-                searchRow -= 3;
+                searchRow -= (3 * scanSpacing) + lineIncrement;
                 finalRun = true;
                 continue outerLoop;
               } else {
@@ -2165,7 +2164,7 @@ export class Aard {
 
             if (scanSpacing === -1 && parRow <= maxRow) {
               if (this.mem.imageCertaintyCache[parRow] < 0) {
-                searchRow += 3;
+                searchRow -= (3 * scanSpacing) + lineIncrement;
                 finalRun = true;
                 continue outerLoop;
               } else {
