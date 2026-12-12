@@ -3,9 +3,9 @@
 
   <p>Changes in version <b class="font-semibold text-primary-400">7.2.0</b>:</p>
   <ul>
-    <li>Added smooth transitions when automatic aspect ratio makes small adjustments.</li>
+    <li>Added smooth transitions when automatic aspect ratio makes small adjustments</li>
     <li>Subtitles should reset aspect ratio only if they're detected outside the currently cropped area</li>
-    <li>Crop reset due to subtitle detection should always force `Fit` (contain) cropping mode.</li>
+    <li>Crop reset due to subtitle detection should always force `Fit` (contain) cropping mode</li>
     <li>
       Frames are now analyzed even when windowboxing is detected.
       If subtitles are detected, subtitles are handled accordingly.

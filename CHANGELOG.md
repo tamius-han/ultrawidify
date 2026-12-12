@@ -4,8 +4,9 @@
 
 ### v7.2.0
 
-* Added smooth transitions when aspect ratio autodetection makes small changes to aspect ratio.
+* Added smooth transitions when aspect ratio autodetection makes small changes to aspect ratio
 * Subtitles should reset aspect ratio only if they're detected outside the currently cropped area
+* When subtitles are uncertain, assume subs are absent if they were absent before, and assume that subs are present if they were present before.
 * Crop reset due to subtitle detection should always force `Fit` (contain) cropping mode.
 
 Since Firefox & Edge skipped 7.1.4, and since Chrome only had this version _very_ briefly, extension UI
