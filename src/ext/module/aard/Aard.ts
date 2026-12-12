@@ -724,7 +724,7 @@ export class Aard {
       // (as aspect ratio may have been set manually while autodetection was off)
 
       // If debugging is enable,
-      this.canvasStore.debug?.drawBuffer(imageData, this.testResults.subtitleScan.regions, scanOrientation);
+      this.canvasStore.debug?.drawBuffer(imageData, this.testResults.subtitleScan.regions, this.testResults.stability, scanOrientation);
 
       // detected is saved regardless of whether it is applied or not, as it is there mostly
       // for debug purposes. We also update stability buffers.
@@ -757,15 +757,29 @@ export class Aard {
           this.testResults.flags.subtitlesConfirmed
           && arConf.subtitles.subtitleCropMode !== AardSubtitleCropMode.IgnoreSubtitles
           && (
-            this.testResults.letterboxOrientation !== LetterboxOrientation.Windowbox
-            // windowbox typically means things aren't super reliable, so in that case we only
-            // crop if subtitles would be outside of our crop zone.
-            || (
-              this.testResults.subtitleScan.regions.top.firstSubtitle < this.testResults.stability.lastAppliedFrontOffset - 2
-              && this.testResults.subtitleScan.regions.bottom.firstSubtitle > this.testResults.stability.lastAppliedBackOffset + 2
+            // Just because we detect subtitles in letterbox, that doesn't mean subtitles are in the currently cropped area.
+            (
+              this.testResults.subtitleScan.regions.top.firstSubtitle !== -1
+              && this.testResults.subtitleScan.regions.top.firstSubtitle < this.testResults.stability.lastAppliedFrontOffset - 2
             )
+            || this.testResults.subtitleScan.regions.bottom.firstSubtitle > this.testResults.stability.lastAppliedBackOffset + 2
           )
         ) {
+          console.warn(
+            'is time to reset subtitles!',
+            '\n    current edge: ', this.testResults.stability.lastAppliedFrontOffset, 'sub:', this.testResults.subtitleScan.regions.top.firstSubtitle,
+            '\n               &: ', this.testResults.stability.lastAppliedBackOffset, 'sub:', this.testResults.subtitleScan.regions.bottom.firstSubtitle,
+            '\n\n',
+`
+one of these must be true:
+
+
+not windowboxd: ${this.testResults.letterboxOrientation !== LetterboxOrientation.Windowbox}  (current orientation: ${LetterboxOrientation[this.testResults.letterboxOrientation]})
+    sub cond 1: ${ this.testResults.subtitleScan.regions.top.firstSubtitle !== -1
+              && this.testResults.subtitleScan.regions.top.firstSubtitle < this.testResults.stability.lastAppliedFrontOffset - 2}
+    sub cond 2: ${ this.testResults.subtitleScan.regions.bottom.firstSubtitle > this.testResults.stability.lastAppliedBackOffset + 2}
+`
+          );
           // If subtitles are detected and the crop mode requires resetting the AR, we apply the default AR with the FitVideo variant.
           if (arConf.subtitles.subtitleCropMode === AardSubtitleCropMode.ResetAR) {
             this.updateAspectRatio(this.defaultAr!, {forceReset: true, arVariant: ArVariant.FitVideo});

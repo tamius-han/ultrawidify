@@ -1,6 +1,6 @@
 import { GlCanvas, GlCanvasOptions } from './GlCanvas';
 import { LetterboxOrientation } from '../enums/letterbox-orientation.enum';
-import type { AardTestResult_SubtitleRegion } from '../interfaces/aard-test-results.interface';
+import type { AardTestResults, AardTestResult_SubtitleRegion } from '../interfaces/aard-test-results.interface';
 
 
 const vsSource = `
@@ -110,6 +110,7 @@ export enum GlDebugType {
   FirstSubtitle = 18,
   FirstImage = 19,
   MarkerOutline = 20,
+  LastAppliedOffset = 21,
 }
 
 export class GlDebugCanvas extends GlCanvas {
@@ -141,7 +142,7 @@ export class GlDebugCanvas extends GlCanvas {
     78 / 255, 78 / 255, 1.0, // 18 - first subtitle
     0.0, 241 / 255, 193 / 255, // 19 - first image
     0.0, 0.0, 0.0,      // 20 - marker outline
-    0.0, 0.0, 0.0,      // 21
+    72 / 255, 0.0, 100 / 255, // 21 - last applied offset
     0.0, 0.0, 0.0,      // 22
     0.0, 0.0, 0.0,      // 23
     0.0, 0.0, 0.0,      // 24
@@ -191,6 +192,7 @@ export class GlDebugCanvas extends GlCanvas {
   drawBuffer(
     buffer: Uint8Array,
     regions: {top: AardTestResult_SubtitleRegion, bottom: AardTestResult_SubtitleRegion},
+    stability: AardTestResults['stability'],
     orientation?: LetterboxOrientation.Letterbox | LetterboxOrientation.Pillarbox,
   ) {
     if (orientation !== undefined) {
@@ -200,14 +202,20 @@ export class GlDebugCanvas extends GlCanvas {
 
       for (const region of scanRegions) {
         if (region.firstInvalidation !== region.firstImage && region.firstInvalidation !== region.firstSubtitle) {
-          this.drawMarker(buffer, region.firstInvalidation, lineCount, horizontal, 8, GlDebugType.FirstInvalidation, true, true);
+          this.drawMarker(buffer, region.firstInvalidation, lineCount, horizontal, 8, GlDebugType.FirstInvalidation, true, 'cross');
         }
       }
       for (const region of scanRegions) {
-        this.drawMarker(buffer, region.firstSubtitle, lineCount, horizontal, 16, GlDebugType.FirstSubtitle, true, false);
+        this.drawMarker(buffer, region.firstSubtitle, lineCount, horizontal, 16, GlDebugType.FirstSubtitle, true, 'arrow');
       }
       for (const region of scanRegions) {
-        this.drawMarker(buffer, region.firstImage, lineCount, horizontal, 24, GlDebugType.FirstImage, false, false);
+        this.drawMarker(buffer, region.firstImage, lineCount, horizontal, 24, GlDebugType.FirstImage, false, 'arrow');
+      }
+      if (regions.top.firstImage === -1) {
+        this.drawMarker(buffer, stability.lastAppliedFrontOffset, lineCount, horizontal, 24, GlDebugType.LastAppliedOffset, true, 'plus');
+      }
+      if (regions.bottom.firstImage === -1) {
+        this.drawMarker(buffer, stability.lastAppliedBackOffset, lineCount, horizontal, 24, GlDebugType.LastAppliedOffset, true, 'plus');
       }
     }
     this.updateTextureBuffer(buffer);
@@ -221,7 +229,7 @@ export class GlDebugCanvas extends GlCanvas {
     offset: number,
     color: GlDebugType,
     dotted: boolean,
-    cross: boolean,
+    shape: 'cross' | 'arrow' | 'plus',
   ) {
     if (!Number.isFinite(line) || line < 0 || line >= lineCount) {
       return;
@@ -261,10 +269,15 @@ export class GlDebugCanvas extends GlCanvas {
             pixel(offset + i, 0);
           }
         }
-        if (cross) {
+        if (shape === 'cross') {
           for (let i = -3; i <= 3; i++) {
             pixel(offset + i, i);
             pixel(offset + i, -i);
+          }
+        } else if (shape === 'plus') {
+          for (let i = -3; i <= 3; i++) {
+            pixel(offset + i, 0);
+            pixel(offset, i);
           }
         } else {
           for (let i = 0; i < 7; i++) {

@@ -50,6 +50,24 @@ export class AardDebugUi {
             .uw-aard-debug-root {
               overflow: hidden;
 
+              button {
+                background-color: transparent;
+                border: 1px solid #333;
+                color: #777;
+
+                &:hover {
+                  color: #fa6;
+                  border: 1px solid #fa6;
+                }
+              }
+
+              .uw-aard-debug-window_handle {
+                button {
+                  background-color: transparent;
+                  border: 1px solid #999;
+                }
+              }
+
               .indicator {
                 position: relative;
                 // height: 1.5rem;
@@ -110,6 +128,20 @@ export class AardDebugUi {
                   }
                 }
               }
+
+              .uw-aard-debug_aard-output-legend {
+                display: flex;
+                flex-direction: row;
+                flex-wrap: wrap;
+                color: #999;
+                font-size: 1rem;
+
+                > div {
+                  padding-right: 0.5rem;
+                  padding-left: 0.5rem;
+                  padding-bottom: 0.25rem;
+                }
+              }
             }
 
             @keyframes uw-aard-flash {
@@ -155,7 +187,7 @@ export class AardDebugUi {
               <button id="uw-aard-debug-ui_zoom-2">x2</button>
               <button id="uw-aard-debug-ui_zoom-3">x3</button>
             </div>
-            <div style="white-space: nowrap; overflow-x: auto;">
+            <div style="white-space: wrap;">
               <button id="uw-aard-debug-ui_enable-stop-on-change"  style="">Pause video on aspect ratio change</button>
               <button id="uw-aard-debug-ui_disable-stop-on-change" style="display: none">Stop pausing video on aspect ratio change</button>
               <button id="uw-aard-debug-ui_resume-video"           >Resume video</button>
@@ -163,10 +195,11 @@ export class AardDebugUi {
               <button id="uw-aard-debug-ui_enable-step-nocache"    >Run ARD (bypass cache)</button>
             </div>
             <div id="uw-aard-debug_aard-output" style="zoom: 1; image-rendering: pixelated;"></div>
-            <div style="display: flex; flex-direction: row; gap: 2rem; flex-wrap: wrap; color: #999; font-size: 1rem;">
+            <div class="uw-aard-debug_aard-output-legend">
               <div><span style="color: #f00;">×</span> final first invalidation (if distinct)</div>
               <div><span style="color: #00f1c1;">▶</span> final first image</div>
               <div><span style="color: #4e4eff;">▶</span> final first subtitle</div>
+              <div><span style="color: #480064;">+</span> last applied offset (no first image)</div>
             </div>
           </div>
         </div>
