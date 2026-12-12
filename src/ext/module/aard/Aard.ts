@@ -749,37 +749,26 @@ export class Aard {
           break processUpdate;
         }
 
+        // when subtitles are uncertain, but not outright missing, we assume last value
+        const subtitleEdges = this.testResults.flags.subtitlesConfirmed || this.testResults.flags.subtitlesUncertain
+          ? this.testResults.subtitleScan.lastConfirmed
+          : undefined;
+
         // We check for subtitles before we check for windowboxing, because subtitle invalidations happen
         // if we detected subtitles and settings call for AR reset when subtitles are
         // active, process that.
-        // In window-boxed content, we don't need to look for subtitlesConfirmed flag.
         if (
-          this.testResults.flags.subtitlesConfirmed
+          subtitleEdges
           && arConf.subtitles.subtitleCropMode !== AardSubtitleCropMode.IgnoreSubtitles
           && (
             // Just because we detect subtitles in letterbox, that doesn't mean subtitles are in the currently cropped area.
             (
-              this.testResults.subtitleScan.regions.top.firstSubtitle !== -1
-              && this.testResults.subtitleScan.regions.top.firstSubtitle < this.testResults.stability.lastAppliedFrontOffset - 2
+              subtitleEdges.top !== -1
+              && subtitleEdges.top < this.testResults.stability.lastAppliedFrontOffset - 2
             )
-            || this.testResults.subtitleScan.regions.bottom.firstSubtitle > this.testResults.stability.lastAppliedBackOffset + 2
+            || subtitleEdges.bottom > this.testResults.stability.lastAppliedBackOffset + 2
           )
         ) {
-          console.warn(
-            'is time to reset subtitles!',
-            '\n    current edge: ', this.testResults.stability.lastAppliedFrontOffset, 'sub:', this.testResults.subtitleScan.regions.top.firstSubtitle,
-            '\n               &: ', this.testResults.stability.lastAppliedBackOffset, 'sub:', this.testResults.subtitleScan.regions.bottom.firstSubtitle,
-            '\n\n',
-`
-one of these must be true:
-
-
-not windowboxd: ${this.testResults.letterboxOrientation !== LetterboxOrientation.Windowbox}  (current orientation: ${LetterboxOrientation[this.testResults.letterboxOrientation]})
-    sub cond 1: ${ this.testResults.subtitleScan.regions.top.firstSubtitle !== -1
-              && this.testResults.subtitleScan.regions.top.firstSubtitle < this.testResults.stability.lastAppliedFrontOffset - 2}
-    sub cond 2: ${ this.testResults.subtitleScan.regions.bottom.firstSubtitle > this.testResults.stability.lastAppliedBackOffset + 2}
-`
-          );
           // If subtitles are detected and the crop mode requires resetting the AR, we apply the default AR with the FitVideo variant.
           if (arConf.subtitles.subtitleCropMode === AardSubtitleCropMode.ResetAR) {
             this.updateAspectRatio(this.defaultAr!, {forceReset: true, arVariant: ArVariant.FitVideo});
@@ -787,7 +776,6 @@ not windowboxd: ${this.testResults.letterboxOrientation !== LetterboxOrientation
             this.testResults.activeLetterbox.offset = 0;
             this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
             this.timers.pauseUntil = Date.now() + arConf.subtitles.resumeAfter;
-
           } else if (arConf.subtitles.subtitleCropMode === AardSubtitleCropMode.ResetAndDisable) {
             this.updateAspectRatio(this.defaultAr!, {forceReset: true, arVariant: ArVariant.FitVideo});
             this.testResults.activeLetterbox.width = 0;
@@ -800,6 +788,18 @@ not windowboxd: ${this.testResults.letterboxOrientation !== LetterboxOrientation
           clearTimeout(this.testResults.stability.timeDuration);
 
           break processUpdate;
+        }
+
+        /**
+         * We need to re-check for confirmed subtitles here. Crop is designed to only reset when subtitles are detected
+         * in the area that's being cropped away. When crop is reset, subtitles are no longer inside the cropped area,
+         * and thus the timer doesn't get extended. So we open ourselves at the possibility of crop incorrectly being applied
+         * if the pauseUntil timer expires at the wrong moment.
+         *
+         * If firstImage is detected before firstSubtitle, subtitle isn't considered valid so we don't check for that.
+         */
+        if (this.testResults.flags.subtitlesConfirmed && arConf.subtitles.subtitleCropMode === AardSubtitleCropMode.ResetAR) {
+          this.timers.pauseUntil = Date.now() + arConf.subtitles.resumeAfter;
         }
 
         // for windowboxing, we keep things as they are, unless scan results detect subtitles
@@ -826,10 +826,7 @@ not windowboxd: ${this.testResults.letterboxOrientation !== LetterboxOrientation
         }
 
         // if detection is uncertain, we don't do anything
-        if (
-          this.testResults.aspectRatioUncertain
-          || this.testResults.flags.subtitlesUncertain
-        ) {
+        if (this.testResults.aspectRatioUncertain) {
           this.testResults.flags.cropMaintaining = true;
 
           break processUpdate;
@@ -1468,26 +1465,19 @@ not windowboxd: ${this.testResults.letterboxOrientation !== LetterboxOrientation
     }
 
     // We always check for subs, even if aspect ratio is uncertain.
-    if (
-      (hasTopSubtitle  && !ssrRegions.top.subtitlesUnstable)
-      || (hasBottomSubtitle && !ssrRegions.bottom.subtitlesUnstable)
-    ) {
+    const topUncertain = hasTopSubtitle && ssrRegions.top.subtitlesUnstable;
+    const bottomUncertain = hasBottomSubtitle && ssrRegions.bottom.subtitlesUnstable;
+    if ((hasTopSubtitle && !topUncertain) || (hasBottomSubtitle && !bottomUncertain)) {
       console.log('subtitles confirmed!')
       this.testResults.flags.subtitlesConfirmed = true;
-      this.testResults.flags.subtitlesUncertain = false;
+      this.testResults.flags.subtitlesUncertain = topUncertain || bottomUncertain;
       this.testResults.flags.noSubtitles = false;
-
-      // we only reset letterbox if letters are outside the video area, otherwise we risk
-      // getting whacked by credits, ppt youtubers, and other shit like that
-      const borderTop = this.testResults.activeLetterbox.width;
-      const borderBottom = lineCount - this.testResults.activeLetterbox.width;
-      const actionableSubsTop = hasTopSubtitle && ssrRegions.top.firstSubtitle < borderTop;
-      const actionableSubsBottom = hasBottomSubtitle && ssrRegions.bottom.firstSubtitle > borderBottom;
-
-      if (actionableSubsTop || actionableSubsBottom) {
-        this.testResults.subtitleDetected = true;
-      }
-    } else if (hasTopSubtitle || hasBottomSubtitle) {
+      const previousSubtitles = this.testResults.subtitleScan.lastConfirmed;
+      this.testResults.subtitleScan.lastConfirmed = {
+        top: topUncertain ? previousSubtitles?.top ?? -1 : hasTopSubtitle ? ssrRegions.top.firstSubtitle : -1,
+        bottom: bottomUncertain ? previousSubtitles?.bottom ?? -1 : hasBottomSubtitle ? ssrRegions.bottom.firstSubtitle : -1,
+      };
+    } else if (topUncertain || bottomUncertain) {
       this.testResults.flags.noSubtitles = false;
       this.testResults.flags.subtitlesConfirmed = false;
       this.testResults.flags.subtitlesUncertain = true;
@@ -1495,6 +1485,17 @@ not windowboxd: ${this.testResults.letterboxOrientation !== LetterboxOrientation
       this.testResults.flags.noSubtitles = true;
       this.testResults.flags.subtitlesConfirmed = false;
       this.testResults.flags.subtitlesUncertain = false;
+      this.testResults.subtitleScan.lastConfirmed = undefined;
+    }
+
+    const subtitleEdges = this.testResults.subtitleScan.lastConfirmed;
+    if (subtitleEdges) {
+      const borderTop = this.testResults.activeLetterbox.width;
+      const borderBottom = lineCount - this.testResults.activeLetterbox.width;
+      this.testResults.subtitleDetected = (
+        (subtitleEdges.top !== -1 && subtitleEdges.top < borderTop)
+        || subtitleEdges.bottom > borderBottom
+      );
     }
 
     this.timer.current.scan = performance.now() - this.timer.current.start;

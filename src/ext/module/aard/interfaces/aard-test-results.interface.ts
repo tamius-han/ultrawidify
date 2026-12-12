@@ -87,6 +87,8 @@ export interface AardTestResults {
     subtitleHigh: number,
   },
   subtitleScan: {
+    // Positions from the last confirmed detection; -1 means no subtitle on that side.
+    lastConfirmed?: {top: number, bottom: number},
     regions: {
       top: AardTestResult_SubtitleRegion,
       bottom: AardTestResult_SubtitleRegion
