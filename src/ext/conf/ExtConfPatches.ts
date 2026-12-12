@@ -905,6 +905,12 @@ const ExtensionConfPatch = Object.freeze([
       userOptions.aard.transitions = defaultOptions.aard.transitions;
       userOptions.ui.general = defaultOptions.ui.general;
     }
+  }, {
+    forVersion: '7.2.1',
+    updateFn: (userOptions: SettingsInterface, defaultOptions, logger?) => {
+      userOptions.aard.allowedArVariance = defaultOptions.aard.allowedArVariance;
+      userOptions.aard.transitions.smallCorrections.maxDelta = defaultOptions.aard.transitions.smallCorrections.maxDelta;
+    }
   }
 
 ]);
