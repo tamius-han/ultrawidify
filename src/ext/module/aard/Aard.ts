@@ -582,6 +582,8 @@ export class Aard {
     }
     this.mainRunning = true;
     const arConf =  this.settings.active.aard;
+    const previousOffset = this.testResults.letterboxOffset;
+    const previousOrientation = this.testResults.lastValidLetterboxOrientation;
 
     try {
       this.timer.next();
@@ -732,7 +734,6 @@ export class Aard {
       this.updateStabilityData(); // <—— detected AR is set here
       const finalAr = this.testResults.detectedAr; // <—— and here we copy it into a convenient variable
 
-
       processUpdate:
       {
         // reset to default if no letterbox
@@ -786,8 +787,8 @@ export class Aard {
           }
 
           clearTimeout(this.testResults.stability.timeDuration);
-
-          break processUpdate;
+          // we don't break here, because we want to determine current aspect ratio even after resetting due to subtitles.
+          // break processUpdate;
         }
 
         /**
@@ -854,8 +855,13 @@ export class Aard {
             // we also don't care about whether last AR exists or not for this strategy
             if (arConf.stability.confirmationStrategy === ArConfirmationStrategy.TimeDuration) {
 
-              // only clear and set timeout if finalAr is different than currentAr.
-              if (!equalish(finalAr, lastAr, ratioTolerance) && this.validateOffsetChange()) {
+              // Restart confirmation when the detected ratio or content position changes.
+              if (
+                (!equalish(finalAr, lastAr, ratioTolerance)
+                  || this.testResults.letterboxOffset !== previousOffset
+                  || this.testResults.letterboxOrientation !== previousOrientation)
+                && this.validateOffsetChange()
+              ) {
                 clearTimeout(this.testResults.stability.timeDuration);
 
                 this.testResults.stability.timeDuration = setTimeout(
@@ -1239,26 +1245,21 @@ export class Aard {
     }
 
     const bottomDistance = (lineCount - bottomCandidate);
-    const maxOffset = ~~(lineCount * this.settings.active.aard.letterboxOrientationScan.maxLetterboxOffset);
-    const diff = Math.abs(topCandidate - bottomDistance);
+    const diff = ~~((topCandidate - bottomDistance) * 0.5);
     const candidateAvg = ~~((topCandidate + bottomDistance) * 0.5);
 
     this.testResults.aspectRatioCheck.frontCandidate = topCandidate;
     this.testResults.aspectRatioCheck.backCandidate = bottomCandidate;
 
-    if (diff > maxOffset) {
+    // always updated, even if aspect ratio is clearly uncertain/unreliable.
+    // (these values are seen in debug UI)
+    this.testResults.letterboxSize = candidateAvg;
+    this.testResults.letterboxOffset = -diff;
+
+    if (Math.abs(diff) >  this.settings.active.aard.limits.maxLetterboxOffset) {
       this.testResults.aspectRatioUncertain = true;
       this.testResults.aspectRatioUncertainReason = AardUncertainReason.LetterboxNotCenteredEnough;
     }
-
-    this.testResults.letterboxSize = candidateAvg;
-    this.testResults.letterboxOffset = diff;
-
-    // if (this.testResults.letterboxOrientation === LetterboxOrientation.Letterbox && this.testResults.subtitleDetected) {
-    //   const top = this.testResults.subtitleScan.regions.top.firstSubtitle === -1 ? topCandidate : Math.min(topCandidate, this.testResults.subtitleScan.regions.top.firstSubtitle);
-
-    //   this.testResults.letterboxSizeWithSubtitles = ~~((top + (crossDimension - bottomCandidate)) * 0.5);
-    // }
   }
 
 
@@ -1269,7 +1270,6 @@ export class Aard {
    * @returns
    */
   private validateEdges(results: AardTestResult_SubtitleRegion, lineSize: number, initialScanSpacing: number): boolean {
-
     // if letterbox was detected too close to the edge, we assume that scan results are valid
     //  as we can't really reliably check them
     if (
@@ -2331,7 +2331,7 @@ export class Aard {
     }
   }
 
-  private appliedEdges?: {front: number, back: number};
+  private appliedEdges?: {front: number, back: number, orientation: LetterboxOrientation};
   private pendingMicroCorrection?: {front: number, back: number, since: number};
 
   /**
@@ -2363,7 +2363,12 @@ export class Aard {
     const visibleLines = back - front;
     const arVariance = visibleLines > 0 ? variance / visibleLines : variance;
 
-    let shouldApply = (diff / maxRatio) > arVariance || !!options?.forceReset;
+    const offsetMoved = this.appliedEdges
+      ? Math.abs(front - this.appliedEdges.front + back - this.appliedEdges.back)
+      : Math.abs(this.testResults.letterboxOffset * 2);
+    let shouldApply = (diff / maxRatio) > arVariance || !!options?.forceReset
+      || offsetMoved > variance
+      || (!!this.appliedEdges && this.appliedEdges.orientation !== this.testResults.letterboxOrientation);
     let transitionTime: number | undefined = options?.forceReset ? 0 : undefined;
 
     const transitions = this.settings.active.aard.transitions;
@@ -2373,7 +2378,7 @@ export class Aard {
     } else {
       const moved = Math.abs(front - this.appliedEdges.front) + Math.abs(back - this.appliedEdges.back);
 
-      if (moved <= variance) {
+      if (moved <= variance && this.appliedEdges.orientation === this.testResults.letterboxOrientation) {
         shouldApply = false;
 
         if (moved > 0 && transitions.microCorrections?.enabled) {
@@ -2399,11 +2404,13 @@ export class Aard {
     }
 
     if (shouldApply) {
-      this.appliedEdges = options?.forceReset ? undefined : {front, back};
+      const pillarbox = this.testResults.letterboxOrientation === LetterboxOrientation.Pillarbox;
+      this.appliedEdges = options?.forceReset ? undefined : {front, back, orientation: this.testResults.letterboxOrientation};
       this.videoData.resizer.updateAr({
         type: AspectRatioType.AutomaticUpdate,
         ratio: ar,
-        offset: this.testResults.letterboxOffset,
+        offset: options?.forceReset ? 0 : this.testResults.letterboxOffset / (pillarbox ? this.canvasStore.main.width : this.canvasStore.main.height),
+        offsetAxis: pillarbox ? 'x' : 'y',
         variant: options?.arVariant ?? this.arVariant,
         transitionTime,
       });

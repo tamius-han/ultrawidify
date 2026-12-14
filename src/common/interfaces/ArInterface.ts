@@ -11,6 +11,7 @@ export interface Ar {
   type: AspectRatioType,
   ratio?: number,
   variant?: ArVariant,
-  offset?: number,
+  offset?: number,  // signed displacement of the content center as a fraction of the video dimension
+  offsetAxis?: 'x' | 'y',
   transitionTime?: number,  // duration in ms; 0 cancels transitions, undefined uses default CSS behavior
 }

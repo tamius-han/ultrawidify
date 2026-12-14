@@ -367,6 +367,7 @@ class Resizer {
     // Only update aspect ratio if there's a difference between the old and the new state
     if (
       !this.lastAr || ar.type !== this.lastAr.type || ar.ratio !== this.lastAr.ratio || ar.variant !== this.lastAr.variant
+      || ar.offset !== this.lastAr.offset || ar.offsetAxis !== this.lastAr.offsetAxis
       || (ar.transitionTime === 0 && !this.transitionSuppressed)
     ) {
       this.setAr(ar);
@@ -512,7 +513,7 @@ class Resizer {
         this.logger.info('setAr', `<rid:${this.resizerId}> Something wrong with ar or the player. Doing nothing.`);
         return;
       }
-      this.lastAr = {type: ar.type, ratio: ar.ratio, variant: ar.variant};
+      this.lastAr = {type: ar.type, ratio: ar.ratio, variant: ar.variant, offset: ar.offset, offsetAxis: ar.offsetAxis};
     }
 
     if (! this.video) {
@@ -576,7 +577,7 @@ class Resizer {
     if (flags?.manualZoom) {
       return;
     }
-    this.applyScaling(stretchFactors as VideoDimensions, {transitionTime});
+    this.applyScaling(stretchFactors as VideoDimensions, {ar, transitionTime});
   }
 
   applyScaling(stretchFactors: VideoDimensions, options?: {noAnnounce?: boolean, ar?: Ar, transitionTime?: number}) {
@@ -588,7 +589,7 @@ class Resizer {
     // }
 
     try {
-      const translate = this.computeOffsets(stretchFactors, options?.ar);
+      const translate = this.computeOffsets(stretchFactors, options?.ar ?? this.lastAr);
       this.applyCss(stretchFactors, translate, options?.transitionTime);
 
       this.currentScalingParams = {
@@ -917,6 +918,14 @@ class Resizer {
       x: 0,
       y: 0
     };
+
+    if (ar?.offset) {
+      if (ar.offsetAxis === 'x') {
+        translate.x -= ar.offset * realVideoWidth * stretchFactors.xFactor;
+      } else {
+        translate.y -= ar.offset * realVideoHeight * stretchFactors.yFactor;
+      }
+    }
 
     const problemStats = getElementStyles(this.video, ['top', 'left', 'transform'], ['transform']);
     if (problemStats.left?.css && problemStats.top?.css && problemStats.transform?.css?.includes(`translate(-${problemStats.left.css}, -${problemStats.top.css})`)) {
