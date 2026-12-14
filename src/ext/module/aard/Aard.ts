@@ -1301,11 +1301,25 @@ export class Aard {
   /**
    * Last sanity check before we allow aspect ratio to change.
    * We reject all changes where one edge changed position and the other one didn't.
-   * We have a small tolerance in cases where offsets changed by a pixel
+   * We have a small tolerance in cases where offsets changed by a pixel.
+   * Changes within this tolerance are validated immediately.
+   * We have a second, slightly larger tolerance for cases where offsets changed by a few pixels.
+   * Changes within this tolerance validate if they pass our standard stability check
    * @returns
    */
   private validateOffsetChange() {
+    this.testResults.stability.frontOffsets[this.testResults.stability.offsetIndex] = this.testResults.subtitleScan.regions.top.firstImage;
+    this.testResults.stability.backOffsets[this.testResults.stability.offsetIndex] = this.testResults.subtitleScan.regions.bottom.firstImage;
+
+    this.testResults.stability.offsetIndex = (this.testResults.stability.offsetIndex + 1) % this.testResults.stability.frontOffsets.length;
+
+
     const topEqualish = equalish(
+      this.testResults.subtitleScan.regions.top.firstImage,
+      this.testResults.stability.lastAppliedFrontOffset,
+      3
+    );
+    const topEqualishStrict = equalish(
       this.testResults.subtitleScan.regions.top.firstImage,
       this.testResults.stability.lastAppliedFrontOffset,
       1
@@ -1313,21 +1327,44 @@ export class Aard {
     const bottomEqualish = equalish(
       this.testResults.subtitleScan.regions.bottom.firstImage,
       this.testResults.stability.lastAppliedBackOffset,
+      3
+    );
+    const bottomEqualishStrict = equalish(
+      this.testResults.subtitleScan.regions.bottom.firstImage,
+      this.testResults.stability.lastAppliedBackOffset,
       1
     );
 
     if (
-      topEqualish
-      && bottomEqualish
+      topEqualishStrict
+      && bottomEqualishStrict
     ) {
       return true;  // if AR is maintained, we let things through
     }
     if (
-      !topEqualish
-      && !bottomEqualish
+      !topEqualishStrict
+      && !bottomEqualishStrict
     ) {
       this.testResults.stability.lastAppliedFrontOffset = this.testResults.subtitleScan.regions.top.firstImage;
       this.testResults.stability.lastAppliedBackOffset = this.testResults.subtitleScan.regions.bottom.firstImage;
+      return true;
+    }
+
+    // we don't pass the strict tolerance check, but we do pass the looser tolerance check
+    // time to check for stability
+    if (
+      (topEqualish && bottomEqualish)
+      || (!topEqualish && !bottomEqualish)
+    ) {
+      // if this loop finishes without breaking, it means the offsets are stable.
+      for (let i = 1; i < this.testResults.stability.frontOffsets.length; i++) {
+        if (
+          this.testResults.stability.frontOffsets[i] !== this.testResults.stability.frontOffsets[0]
+          || this.testResults.stability.backOffsets[i] !== this.testResults.stability.backOffsets[0]
+        ) {
+          break;
+        }
+      }
       return true;
     }
 
