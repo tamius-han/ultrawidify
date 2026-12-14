@@ -812,11 +812,17 @@ export class Aard {
               && this.testResults.subtitleScan.regions.top.firstImage < this.testResults.stability.lastAppliedFrontOffset - 2
             ) || this.testResults.subtitleScan.regions.bottom.firstImage > this.testResults.stability.lastAppliedBackOffset + 2
           ) {
-            this.updateAspectRatio(this.defaultAr!, {forceReset: true});
-            this.testResults.activeLetterbox.width = 0;
-            this.testResults.activeLetterbox.offset = 0;
             this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
             this.testResults.flags.cropInvalidated = true;
+            this.testResults.activeLetterbox.consecutiveInvalidations++;
+
+            if (this.testResults.activeLetterbox.consecutiveInvalidations > arConf.stability.arSampleCount) {
+              this.testResults.activeLetterbox.consecutiveInvalidations = 0;
+
+              this.testResults.activeLetterbox.width = 0;
+              this.testResults.activeLetterbox.offset = 0;
+              this.updateAspectRatio(this.defaultAr!, {forceReset: true});
+            }
           }
 
           this.testResults.flags.doubleLetterbox = true;
@@ -936,6 +942,11 @@ export class Aard {
         } else {
           this.testResults.aspectRatioUncertain = true;
         }
+      }
+
+      // if crop was not invalidated, we reset the count
+      if (!this.testResults.flags.cropInvalidated) {
+        this.testResults.activeLetterbox.consecutiveInvalidations = 0;
       }
 
       if (this.canvasStore.debug) {

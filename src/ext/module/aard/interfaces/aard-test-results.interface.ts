@@ -95,6 +95,7 @@ export interface AardTestResults {
     },
   },
   activeLetterbox: {
+    consecutiveInvalidations: number,
     width: number,
     offset: number,
     orientation: LetterboxOrientation
@@ -206,6 +207,7 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
 
     },
     activeLetterbox: {
+      consecutiveInvalidations: 0,
       width: 0,
       offset: 0,
       orientation: LetterboxOrientation.NotLetterbox
