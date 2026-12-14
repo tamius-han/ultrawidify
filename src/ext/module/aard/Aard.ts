@@ -903,40 +903,13 @@ export class Aard {
                   )
                 ) {
                   stable = false;
-                  if (!arConf.stability.applyOnStableDelta) {
-                    this.testResults.flags.cropMaintaining = true;
-                    this.testResults.flags.arUnstable = true;
-                    this.testResults.flags.arStable = false;
-                    break processUpdate;
-                  }
                 }
               }
+
+                    this.testResults.flags.arStable = false;
 
               this.testResults.flags.arStable = stable;
               this.testResults.flags.arUnstable = !stable;
-            }
-            if (
-              arConf.stability.confirmationStrategy === ArConfirmationStrategy.StableDelta
-              || (!stable && arConf.stability.applyOnStableDelta)
-            ) {
-              const deltaTolerance = Math.abs(this.testResults.stability.deltas[this.testResults.stability.deltaIndex] * arConf.stability.deltaTolerance);
-              for (let i = 1; i < this.testResults.stability.deltas.length; i++) {
-                if (
-                  !equalish(
-                    this.testResults.stability.deltas[i],
-                    this.testResults.stability.deltas[0],
-                    deltaTolerance
-                  )
-                ) {
-                  this.testResults.flags.cropMaintaining = true;
-                  this.testResults.flags.arUnstable = true;
-                  this.testResults.flags.arDeltaStable = false;
-                  break processUpdate;
-                }
-              }
-
-              this.testResults.flags.arDeltaStable = true;
-              this.testResults.flags.arUnstable = false;
             }
           }
 

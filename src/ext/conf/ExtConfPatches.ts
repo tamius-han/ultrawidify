@@ -913,6 +913,12 @@ const ExtensionConfPatch = Object.freeze([
       userOptions.aard.transitions = defaultOptions.aard.transitions;
       userOptions.aard.limits.maxLetterboxOffset = defaultOptions.aard.limits.maxLetterboxOffset;
       delete (userOptions.aard.letterboxOrientationScan as any).maxLetterboxOffset;
+
+      // StableDelta was removed as a valid confirmation strategy. While confirmation strategy settings have never been
+      // exposed to users, we'll check just in case
+      if (userOptions.aard.stability.confirmationStrategy as number === 3) {
+        userOptions.aard.stability.confirmationStrategy = ArConfirmationStrategy.ConsecutiveScans;
+      }
     }
   }
 

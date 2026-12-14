@@ -144,7 +144,6 @@ export interface AardSettings {
     arSampleCount: number, // we need to detect aspect ratio on this many consecutive scans before applying
     arConfirmationTime: number,  // we need to hold detected aspect ratio for this many ms before applying
     arTolerance: number,        // allowed difference in aspect ratio (%)
-    applyOnStableDelta: boolean,
     deltaSampleInterval: number,  // interval between consecutive delta samples (in frames)
     deltaSampleCount: number,  // number of consecutive deltas required for stability
     deltaTolerance: number,    // tolerance (%)

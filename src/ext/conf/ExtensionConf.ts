@@ -47,7 +47,6 @@ const ExtensionConf: SettingsInterface = {
       arSampleCount: 3, // we need to detect aspect ratio on this many consecutive scans before applying
       arConfirmationTime: 1000,  // we need to hold detected aspect ratio for this many ms before applying
       arTolerance: 0.025,        // allowed difference in aspect ratio (%)
-      applyOnStableDelta: true,  // allows StableDelta as a fallback on other confirmation strategies
       deltaSampleInterval: 3,
       deltaSampleCount: 3,  // number of consecutive deltas required for stability
       deltaTolerance: 0.05, // tolerance (%)

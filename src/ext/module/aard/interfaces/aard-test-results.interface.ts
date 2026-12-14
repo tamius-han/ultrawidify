@@ -40,7 +40,6 @@ export interface AardTestResultFlags {
   noLetterbox: boolean,
   doubleLetterbox: boolean,
   arStable: boolean,
-  arDeltaStable: boolean,
   arUnstable: boolean,
   cropInvalidated: boolean,
   cropMaintaining: boolean,
@@ -102,8 +101,11 @@ export interface AardTestResults {
   stability: {
     deltas: number[],
     ratios: number[],
+    frontOffsets: number[],
+    backOffsets: number[],
     deltaIndex: number,
     ratioIndex: number,
+    offsetIndex: number,
     timeDuration: NodeJS.Timeout,
     lastAppliedFrontOffset: number,
     lastAppliedBackOffset: number,
@@ -231,8 +233,11 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
     stability: {
       deltaIndex: 0,
       ratioIndex: 0,
+      offsetIndex: 0,
       deltas: new Array<number>(+settings.stability.deltaSampleCount).fill(0),
       ratios: new Array<number>(+settings.stability.arSampleCount).fill(0),
+      frontOffsets: new Array<number>(+settings.stability.arSampleCount).fill(0),
+      backOffsets: new Array<number>(+settings.stability.arSampleCount).fill(0),
       timeDuration: setTimeout(() => {}, 0), // dummy timeout
       lastAppliedFrontOffset: 0,
       lastAppliedBackOffset: 0,
@@ -242,7 +247,6 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
       noLetterbox: false,
       doubleLetterbox: false,
       arStable: false,
-      arDeltaStable: false,
       arUnstable: false,
       cropInvalidated: false,
       cropMaintaining: false,
@@ -274,7 +278,6 @@ export function resetAardTestResults(results: AardTestResults): void {
   results.flags.noLetterbox = false;
   results.flags.doubleLetterbox = false;
   results.flags.arStable = false;
-  results.flags.arDeltaStable = false;
   results.flags.arUnstable = false;
   results.flags.cropInvalidated = false;
   results.flags.cropMaintaining = false;

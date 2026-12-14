@@ -69,7 +69,6 @@ export class AardDebugResults {
         pillarbox: this.element.querySelector('#uw-aard-debug_aard-status_pillarbox') as HTMLElement,
         windowbox: this.element.querySelector('#uw-aard-debug_aard-status_windowbox') as HTMLElement,
         arStable: this.element.querySelector('#uw-aard-debug_aard-status_ar-stable') as HTMLElement,
-        arDeltaStable: this.element.querySelector('#uw-aard-debug_aard-status_ar-delta-stable') as HTMLElement,
         arUnstable: this.element.querySelector('#uw-aard-debug_aard-status_ar-unstable') as HTMLElement,
         aardPaused: this.element.querySelector('#uw-aard-debug_aard-status_aard-paused') as HTMLElement,
         cropInvalidated: this.element.querySelector('#uw-aard-debug_aard-status_crop-invalidated') as HTMLElement,
@@ -272,8 +271,8 @@ export class AardDebugResults {
     pillarbox: 2,
     windowbox: 3,
     arStable: 0,
-    arDeltaStable: 1,
-    arUnstable: 2,
+    arUnstable: 1,
+    cropMaintaining: 2,
     subtitlesNone: 0,
     subtitlesUncertain: 1,
     subtitlesConfirmed: 2,
@@ -327,7 +326,10 @@ export class AardDebugResults {
           height,
         };
       } else {
-        const rect = el.getBoundingClientRect();
+        // cropInvalidated spans all tracks of the AR line; other lines fall back to their own element
+        const rect = key === 'cropInvalidated'
+          ? (this.elements.status.arStable.closest(lineSelector) as HTMLElement).getBoundingClientRect()
+          : el.getBoundingClientRect();
         rects[key] = {y: rect.top - rowRect.top + TRACK_INSET, height: rect.height - 2 * TRACK_INSET};
       }
     }
@@ -366,7 +368,10 @@ export class AardDebugResults {
       }
     }
 
-    for (const key in this.elements.status) {
+    // cropInvalidated is drawn last so it stays visible on top of the AR tracks
+    const keys = Object.keys(this.elements.status).filter(key => key !== 'cropInvalidated');
+    keys.push('cropInvalidated');
+    for (const key of keys) {
       if (!(this.elements.status[key] as HTMLElement).classList.contains('on')) {
         continue;
       }
@@ -396,8 +401,6 @@ export class AardDebugResults {
     }
     this.elements.status.arStable.classList.toggle('on', flags.arStable);
     this.elements.status.arStable.classList.toggle('off', !flags.arStable);
-    this.elements.status.arDeltaStable.classList.toggle('on', flags.arDeltaStable);
-    this.elements.status.arDeltaStable.classList.toggle('off', !flags.arDeltaStable);
     this.elements.status.arUnstable.classList.toggle('on', flags.arUnstable);
     this.elements.status.arUnstable.classList.toggle('off', !flags.arUnstable);
     this.elements.status.cropInvalidated.classList.toggle('on', flags.cropInvalidated);

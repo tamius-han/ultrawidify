@@ -84,6 +84,7 @@ export class AardDebugUi {
                 &.problem { --on-color: #f00; }
                 &.marginal { --on-color: #ff0; }
                 &.uncertain { --on-color: #4e4eff; }
+                &.pourpel { --on-color: #480064; }
               }
 
               .off {
