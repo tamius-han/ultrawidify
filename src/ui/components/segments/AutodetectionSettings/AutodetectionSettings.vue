@@ -261,12 +261,12 @@
       <div class="field">
         <div class="label">Maximum allowed vertical video misalignment:</div>
         <div class="input">
-          <input v-model="aardSettings.letterboxOrientationScan.maxLetterboxOffset" />
+          <input v-model="aardSettings.limits.maxLetterboxOffset" />
         </div>
         <InfoButton>
           Ultrawidify detects letterbox only if video is vertically centered. Some people are bad at vertically
           centering the content, though. This is how off-center the video can be before autodetection will
-          refuse to crop it (% of total height).
+          refuse to crop it (number of lines on sampling canvas).
         </InfoButton>
       </div>
 

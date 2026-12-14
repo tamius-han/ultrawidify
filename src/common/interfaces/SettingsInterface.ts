@@ -128,6 +128,7 @@ export interface AardSettings {
   }
 
   limits: {
+    maxLetterboxOffset: number,   // Upper and lower letterbox can be different by this many (% of height)
     minAr: number,
     maxAr: number,
   },
@@ -214,7 +215,6 @@ export interface AardSettings {
   },
 
   letterboxOrientationScan: {
-    maxLetterboxOffset: number,   // Upper and lower letterbox can be different by this many (% of height)
     letterboxLimit: number,       // how many non-black pixels we can detect before ruling out letterbox
     pillarboxLimit: number,       // how many non-black pixels we can detect before ruling out pillarbox
   }

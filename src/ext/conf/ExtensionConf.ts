@@ -34,7 +34,6 @@ const ExtensionConf: SettingsInterface = {
     },
 
     letterboxOrientationScan: {
-      maxLetterboxOffset: 0.05,
       letterboxLimit: 8,
       pillarboxLimit: 8
     },
@@ -87,6 +86,7 @@ const ExtensionConf: SettingsInterface = {
     },
 
     limits: {
+      maxLetterboxOffset: 8, // Upper and lower letterbox can be different by this many lines
       minAr: 0.42,  // 21:9 vertical ... ish
       maxAr: 4.2,   // something random. Real world examples:
                     //    * Ultra Panavision format goes up to 2.76

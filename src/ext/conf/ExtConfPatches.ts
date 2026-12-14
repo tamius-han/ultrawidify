@@ -910,6 +910,9 @@ const ExtensionConfPatch = Object.freeze([
     updateFn: (userOptions: SettingsInterface, defaultOptions, logger?) => {
       userOptions.aard.allowedArVariance = defaultOptions.aard.allowedArVariance;
       userOptions.aard.transitions.smallCorrections.maxDelta = defaultOptions.aard.transitions.smallCorrections.maxDelta;
+      userOptions.aard.transitions = defaultOptions.aard.transitions;
+      userOptions.aard.limits.maxLetterboxOffset = defaultOptions.aard.limits.maxLetterboxOffset;
+      delete (userOptions.aard.letterboxOrientationScan as any).maxLetterboxOffset;
     }
   }
 
