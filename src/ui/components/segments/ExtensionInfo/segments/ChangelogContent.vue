@@ -1,6 +1,13 @@
 <template>
   <p class="mb-4">Full changelog for older versions <a href="https://github.com/tamius-han/ultrawidify/blob/master/CHANGELOG.md" target="_blank">is available here</a>.</p>
 
+  <p>Changes in version <b class="font-semibold text-primary-400">7.2.1</b>:</p>
+  <ul>
+    <li>Automatic aspect ratio detection crops now account for letterbox offset</li>
+    <li>Removed few scenarios in which subtitle detection would incorrectly trigger aspect ratio reset</li>
+    <li>Minor changes to default smooth transition limits</li>
+  </ul>
+
   <p>Changes in version <b class="font-semibold text-primary-400">7.2.0</b>:</p>
   <ul>
     <li>Added smooth transitions when automatic aspect ratio makes small adjustments</li>
@@ -21,6 +28,10 @@
       encountered only clocks in at 3.77:1 (Laibach - The Whistleblowers))
     </li>
   </ul>
+
+  <p>
+    <small>P.S. dear Lion Ceccah, it most certainly <i>wouldn't</i> be easier with <a href="https://youtu.be/wYEIv2qhYAI?list=RDwYEIv2qhYAI&t=6547" target="_blank">subtitles</a>. lp & lep pozdrav</small>
+  </p>
 </template>
 <script>
 import BrowserDetect from '@src/ext/conf/BrowserDetect';

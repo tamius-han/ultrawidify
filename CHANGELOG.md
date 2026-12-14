@@ -2,6 +2,12 @@
 
 ## v7.x
 
+### v7.2.1
+
+* Automatic aspect ratio detection crops now account for letterbox offset
+* Removed few scenarios in which subtitle detection would incorrectly trigger aspect ratio reset
+* Minor changes to default smooth transition limits
+
 ### v7.2.0
 
 * Added smooth transitions when aspect ratio autodetection makes small changes to aspect ratio
