@@ -1385,7 +1385,15 @@ export class Aard {
 
     // SubtitleScanResult Regions
     const ssrRegions = this.testResults.subtitleScan.regions;
-    const halfHeight = Math.floor(lineCount / 2);
+
+    // The limit describes the remaining image, not the bars removed from it.
+    const maxLetterboxSize = orientation === LetterboxOrientation.Letterbox
+      ? lineCount * (1 - this.mem.arCache.fileAr / this.settings.active.aard.limits.maxAr) * 0.5
+      : lineCount * (1 - this.settings.active.aard.limits.minAr / this.mem.arCache.fileAr) * 0.5;
+    // Include permitted off-center bars and one coarse scan step past the boundary.
+    const scanDistance = Math.min(lineCount, Math.ceil(
+      Math.max(0, maxLetterboxSize) + this.settings.active.aard.limits.maxLetterboxOffset + 1 + scanConf.refiningScanSpacing
+    ));
 
     resetSubtitleScanResults(this.testResults);
     clearImageCertaintyCache(this.mem);
@@ -1412,7 +1420,7 @@ export class Aard {
       lineWidth,
       lineCount,
       startRow: 2,
-      endRow: halfHeight,
+      endRow: scanDistance,
       scanSpacing: scanConf.refiningScanSpacing,
       results: ssrRegions.top,
       orientation,
@@ -1423,7 +1431,7 @@ export class Aard {
       lineWidth,
       lineCount,
       startRow: lineCount - 3,
-      endRow: halfHeight,
+      endRow: lineCount - scanDistance,
       scanSpacing: -scanConf.refiningScanSpacing,
       results: ssrRegions.bottom,
       orientation,
@@ -1435,24 +1443,10 @@ export class Aard {
       this.testResults.aspectRatioUncertain = false;
     }
 
-    // follow things up with testing for unexpected edges in dark frames, but only in situations
-    // where subtitles are not detected
-
-    // -------------------- firstSubtitle must be a thing  AND    first subtitle must be closer to the edge       AND ALSO  first image must not be default placeholder value
-    const hasTopSubtitle    =    ssrRegions.top.hasSubtitle && (ssrRegions.top.firstSubtitle < ssrRegions.top.firstImage || ssrRegions.top.firstImage < 0);
-    const hasBottomSubtitle = ssrRegions.bottom.hasSubtitle && ssrRegions.bottom.firstSubtitle > ssrRegions.bottom.firstImage;
-
-    // if we detected subtitles on pillarboxed content, something is very wrong.
-    if (
-      this.testResults.letterboxOrientation === LetterboxOrientation.Pillarbox
-      && (hasTopSubtitle || hasBottomSubtitle)
-    ) {
-      this.testResults.aspectRatioUncertain = true;
-      this.testResults.aspectRatioUncertainReason = AardUncertainReason.SubtitlesDetectedWhileNotLetterboxed;
-    }
-
     // We validate edges only when in letterbox or pillarbox. With windowbox, we skip that
     // (as we can never set aspect ratio when windowboxed, only reset)
+    // We do edge validations before subtitles, because uncertain aspect ratios may cause subtitle detection to
+    // to detect subtitles in areas that aren't being currently cropped.
     if (this.testResults.letterboxOrientation !== LetterboxOrientation.Windowbox) {
       if (!this.testResults.aspectRatioUncertain) {
         const topValid = this.validateEdges(
@@ -1472,19 +1466,41 @@ export class Aard {
         }
       }
 
-      // 1. updateLetterboxEdgeCandidates runs regardless of whether we detected subtitles or not.
-      // 2. it's also not affected by whether subtitleDetected is set
-      // 3. we actually need to only reset letterbox if subtitle is actually outside of the crop area
-      this.updateLetterboxEdgeCandidates(
-        lineCount,
-        ssrRegions.top.firstImage,
-        ssrRegions.bottom.firstImage
-      );
+      if (!this.testResults.aspectRatioUncertain) {
+        // 1. updateLetterboxEdgeCandidates runs regardless of whether we detected subtitles or not.
+        // 2. it's also not affected by whether subtitleDetected is set
+        // 3. we actually need to only reset letterbox if subtitle is actually outside of the crop area
+        this.updateLetterboxEdgeCandidates(
+          lineCount,
+          ssrRegions.top.firstImage,
+          ssrRegions.bottom.firstImage
+        )
+      }
     }
+
+    // If aspect ratio detection is uncertain, subtitle detection uses last applied edge offsets instead of firstImage
+    // in order to prevent subtitle detection in non-cropped part of the video.
+    const topEdge = this.testResults.aspectRatioUncertain ? this.testResults.stability.lastAppliedFrontOffset : ssrRegions.top.firstImage;
+    const bottomEdge = this.testResults.aspectRatioUncertain ? this.testResults.stability.lastAppliedBackOffset : ssrRegions.bottom.firstImage;
+
+    // -------------------- firstSubtitle must be a thing  AND first subtitle must be closer to the edge  AND ALSO  first image must not be default placeholder value
+    const hasTopSubtitle    =    ssrRegions.top.hasSubtitle && (ssrRegions.top.firstSubtitle < topEdge && topEdge !== -1);
+    const hasBottomSubtitle = ssrRegions.bottom.hasSubtitle && ssrRegions.bottom.firstSubtitle > bottomEdge;
+
+    // if we detected subtitles on pillarboxed content, something is very wrong.
+    if (
+      this.testResults.letterboxOrientation === LetterboxOrientation.Pillarbox
+      && (hasTopSubtitle || hasBottomSubtitle)
+    ) {
+      this.testResults.aspectRatioUncertain = true;
+      this.testResults.aspectRatioUncertainReason = AardUncertainReason.SubtitlesDetectedWhileNotLetterboxed;
+    }
+
 
     // We always check for subs, even if aspect ratio is uncertain.
     const topUncertain = hasTopSubtitle && ssrRegions.top.subtitlesUnstable;
     const bottomUncertain = hasBottomSubtitle && ssrRegions.bottom.subtitlesUnstable;
+
     if ((hasTopSubtitle && !topUncertain) || (hasBottomSubtitle && !bottomUncertain)) {
       this.testResults.flags.subtitlesConfirmed = true;
       this.testResults.flags.subtitlesUncertain = topUncertain || bottomUncertain;
