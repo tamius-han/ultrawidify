@@ -708,7 +708,6 @@ export class Aard {
             imageData,
             arConf.canvasDimensions.sampleCanvas.width,
             arConf.canvasDimensions.sampleCanvas.height,
-            false,
             orientation,
           );
         }
@@ -719,7 +718,6 @@ export class Aard {
             imageData,
             arConf.canvasDimensions.sampleCanvas.height,
             arConf.canvasDimensions.sampleCanvas.width,
-            false,
             orientation,
           );
         }
@@ -1349,7 +1347,6 @@ export class Aard {
     imageData: Uint8Array,
     lineWidth: number,
     lineCount: number,
-    skipAdvancedScan: boolean,
     orientation: LetterboxOrientation.Letterbox | LetterboxOrientation.Pillarbox,
   ) {
     const scanConf = this.settings.active.aard.subtitles;
