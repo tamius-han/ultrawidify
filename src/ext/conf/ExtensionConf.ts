@@ -57,6 +57,7 @@ const ExtensionConf: SettingsInterface = {
       microCorrections: {
         enabled: true,
         stableFor: 5000,
+        maxDelta: 4,
         transitionTime: 5000,
       },
       smallCorrections: {
@@ -131,7 +132,6 @@ const ExtensionConf: SettingsInterface = {
     },
 
     disabledReason: "",       // if automatic aspect ratio has been disabled, show reason
-    allowedArVariance: 3,     // amount by which old ar can differ from the new (in lines on sample canvas — top edge movement + bottom edge movement)
     timers: {                 // autodetection frequency
       playing: 0,             // while playing
       playingReduced: 5000,   // while playing at small sizes

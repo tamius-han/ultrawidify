@@ -154,6 +154,7 @@ export interface AardSettings {
     microCorrections: {         // apply smooth transition on corrections below the allowedArVariance
       enabled: boolean,
       stableFor: number,        // IF new aspect ratio has been stable for this many ms
+      maxDelta: number,          // maximum allowed change for micro corrections
       transitionTime: number,   // length of transition (lines on sample canvas)
     },
     smallCorrections: {          // apply smooth transitions on small transitions (which are larger than micro corrections)

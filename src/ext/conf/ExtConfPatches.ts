@@ -908,11 +908,11 @@ const ExtensionConfPatch = Object.freeze([
   }, {
     forVersion: '7.2.1',
     updateFn: (userOptions: SettingsInterface, defaultOptions, logger?) => {
-      userOptions.aard.allowedArVariance = defaultOptions.aard.allowedArVariance;
-      userOptions.aard.transitions.smallCorrections.maxDelta = defaultOptions.aard.transitions.smallCorrections.maxDelta;
       userOptions.aard.transitions = defaultOptions.aard.transitions;
       userOptions.aard.limits.maxLetterboxOffset = defaultOptions.aard.limits.maxLetterboxOffset;
+
       delete (userOptions.aard.letterboxOrientationScan as any).maxLetterboxOffset;
+      delete (userOptions.aard as any).allowedArVariance
 
       // StableDelta was removed as a valid confirmation strategy. While confirmation strategy settings have never been
       // exposed to users, we'll check just in case
