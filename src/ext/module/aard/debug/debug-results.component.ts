@@ -121,6 +121,8 @@ export class AardDebugResults {
       arDisplay: {
         appliedAR: this.element.querySelector('#uw-aard-debug_ar_applied-ar') as HTMLElement,
         detectedAR: this.element.querySelector('#uw-aard-debug_ar_detected-ar') as HTMLElement,
+        letterboxSize: this.element.querySelector('#uw-aard-letterbox-size') as HTMLElement,
+        letterboxOffset: this.element.querySelector('#uw-aard-letterbox-offset') as HTMLElement,
       },
       arStability: {
         ratioHistory: this.element.querySelector('#uw-aard-ar-stability-ratio-history') as HTMLElement,
@@ -415,6 +417,9 @@ export class AardDebugResults {
   updateAr(testResults: AardTestResults, paused: boolean = false) {
     this.elements.arDisplay.appliedAR.textContent = testResults.appliedAr?.toFixed(3) ?? '×';
     this.elements.arDisplay.detectedAR.textContent = testResults.detectedAr?.toFixed(3) ?? '×';
+
+    this.elements.arDisplay.letterboxSize.textContent = testResults.letterboxSize?.toFixed() ?? '×';
+    this.elements.arDisplay.letterboxOffset.textContent = testResults.letterboxOffset?.toFixed(1) ?? '×';
 
     this.drawArChartColumn(this.elements.arChartCanvas.applied, testResults.appliedAr);
     this.drawArChartColumn(this.elements.arChartCanvas.detected, testResults.detectedAr, paused);
