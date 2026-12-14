@@ -76,6 +76,9 @@ export class AardDebugResults {
         subtitlesNone: this.element.querySelector('#uw-aard-debug_aard-status_subtitles_none') as HTMLElement,
         subtitlesUncertain: this.element.querySelector('#uw-aard-debug_aard-status_subtitles_uncertain') as HTMLElement,
         subtitlesConfirmed: this.element.querySelector('#uw-aard-debug_aard-status_subtitles_confirmed') as HTMLElement,
+        arChangedNormal: this.element.querySelector('#uw-aard-debug_aard-status_ar-changed_normal') as HTMLElement,
+        arChangedSmall: this.element.querySelector('#uw-aard-debug_aard-status_ar-changed_small') as HTMLElement,
+        arChangedMicro: this.element.querySelector('#uw-aard-debug_aard-status_ar-changed_micro') as HTMLElement,
       },
       arChartCanvas: {
         applied: this.element.querySelector('#uw-aard-debug_ar-chart_applied canvas') as HTMLCanvasElement,
@@ -130,12 +133,54 @@ export class AardDebugResults {
         deltaHistory: this.element.querySelector('#uw-aard-ar-stability-delta-history') as HTMLElement,
         deltaHistoryLength: this.element.querySelector('#uw-aard-ar-stability-delta-history-length') as HTMLElement,
         deltaHistoryHistoryLengthSetting: this.element.querySelector('#uw-aard-ar-stability-delta-history-history-length-setting') as HTMLElement,
-      }
+      },
     };
   }
 
   private chartX = 0;
   private readonly CHART_RESET_COLUMNS = 5;
+  private microPending?: {front: number, back: number};
+  private microCancelled = false;
+  private normalChanged = false;
+  private transitionRequested?: 'small' | 'micro';
+  private transitionActive?: 'small' | 'micro';
+  private transitionStartedEvent?: 'small' | 'micro';
+
+  setMicroPending(front: number, back: number) {
+    if (this.microPending && (this.microPending.front !== front || this.microPending.back !== back)) {
+      this.microCancelled = true;
+    }
+    this.microPending = {front, back};
+  }
+
+  clearMicroPending(cancelled: boolean) {
+    if (this.microPending && cancelled) {
+      this.microCancelled = true;
+    }
+    this.microPending = undefined;
+  }
+
+  recordArChange(kind: 'normal' | 'small' | 'micro') {
+    if (kind === 'normal') {
+      this.normalChanged = true;
+      this.transitionRequested = undefined;
+      this.transitionActive = undefined;
+    } else {
+      this.transitionRequested = kind;
+    }
+  }
+
+  transitionStarted() {
+    if (this.transitionRequested) {
+      this.transitionActive = this.transitionRequested;
+      this.transitionStartedEvent = this.transitionRequested;
+      this.transitionRequested = undefined;
+    }
+  }
+
+  transitionEnded() {
+    this.transitionActive = undefined;
+  }
 
   private perfGraphX = new Map<HTMLCanvasElement, number>();
   // Stages shown in the performance graph (bottom to top); [stage key, color]
@@ -329,8 +374,12 @@ export class AardDebugResults {
         // cropInvalidated spans all tracks of the AR line; other lines fall back to their own element
         const rect = key === 'cropInvalidated'
           ? (this.elements.status.arStable.closest(lineSelector) as HTMLElement).getBoundingClientRect()
+          : key.startsWith('arChanged')
+          ? (el.closest(lineSelector) as HTMLElement).getBoundingClientRect()
           : el.getBoundingClientRect();
-        rects[key] = {y: rect.top - rowRect.top + TRACK_INSET, height: rect.height - 2 * TRACK_INSET};
+        const y = rect.top - rowRect.top + TRACK_INSET;
+        const height = rect.height - 2 * TRACK_INSET;
+        rects[key] = key.startsWith('arChanged') ? {y: Math.round(y), height: Math.round(height)} : {y, height};
       }
     }
 
@@ -369,7 +418,7 @@ export class AardDebugResults {
     }
 
     // cropInvalidated is drawn last so it stays visible on top of the AR tracks
-    const keys = Object.keys(this.elements.status).filter(key => key !== 'cropInvalidated');
+    const keys = Object.keys(this.elements.status).filter(key => key !== 'cropInvalidated' && !key.startsWith('arChanged'));
     keys.push('cropInvalidated');
     for (const key of keys) {
       if (!(this.elements.status[key] as HTMLElement).classList.contains('on')) {
@@ -383,6 +432,34 @@ export class AardDebugResults {
     for (let i = 1; i <= this.CHART_RESET_COLUMNS; i++) {
       ctx.clearRect((this.chartX + i) % width, 0, 1, height);
     }
+
+    const arRect = layout.rects.arChangedNormal;
+    if (this.normalChanged) {
+      ctx.fillStyle = layout.colors.arChangedNormal;
+      ctx.fillRect(this.chartX, arRect.y, 1, arRect.height);
+    }
+    if (this.microPending && this.chartX % 2 === 0) {
+      ctx.fillStyle = layout.colors.arChangedMicro;
+      ctx.fillRect(this.chartX, arRect.y, 1, 1);
+    }
+    if (this.transitionActive) {
+      const micro = this.transitionActive === 'micro';
+      ctx.fillStyle = layout.colors[micro ? 'arChangedMicro' : 'arChangedSmall'];
+      ctx.fillRect(this.chartX, micro ? arRect.y : arRect.y + arRect.height - 2, 1, 2);
+    }
+    if (this.transitionStartedEvent) {
+      ctx.fillStyle = layout.colors[this.transitionStartedEvent === 'micro' ? 'arChangedMicro' : 'arChangedSmall'];
+      ctx.fillRect(this.chartX, arRect.y, 1, arRect.height);
+    }
+    if (this.microCancelled) {
+      ctx.fillStyle = layout.colors.cropInvalidated;
+      const y = Math.round(arRect.y + (arRect.height - 2) / 2);
+      ctx.fillRect(this.chartX, y, 1, 2);
+      ctx.fillRect((this.chartX + width - 1) % width, y, 1, 2);
+    }
+    this.normalChanged = false;
+    this.microCancelled = false;
+    this.transitionStartedEvent = undefined;
 
     this.chartX = (this.chartX + 1) % width;
   }
@@ -415,6 +492,14 @@ export class AardDebugResults {
     this.elements.status.subtitlesConfirmed.classList.toggle('off', !flags.subtitlesConfirmed);
     this.elements.status.aardPaused.classList.toggle('on', timers.pauseUntil > Date.now());
     this.elements.status.aardPaused.classList.toggle('off', !(timers.pauseUntil > Date.now()));
+    for (const [key, active] of [
+      ['arChangedNormal', this.normalChanged],
+      ['arChangedSmall', this.transitionActive === 'small' || this.transitionStartedEvent === 'small'],
+      ['arChangedMicro', !!this.microPending || this.transitionActive === 'micro' || this.transitionStartedEvent === 'micro'],
+    ] as const) {
+      this.elements.status[key].classList.toggle('on', active);
+      this.elements.status[key].classList.toggle('off', !active);
+    }
   }
 
   updateAr(testResults: AardTestResults, paused: boolean = false) {

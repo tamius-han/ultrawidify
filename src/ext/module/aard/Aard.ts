@@ -238,7 +238,7 @@ export class Aard {
     }
     this.canvasStore.debug.enableFx();
     if (!this.debugConfig.debugUi) {
-      this.debugConfig.debugUi = new AardDebugUi(this);
+      this.debugConfig.debugUi = new AardDebugUi(this, this.video);
       this.debugConfig.debugUi.initContainer();
       this.debugConfig.debugUi.attachCanvases(this.canvasStore.main.canvas, this.canvasStore.debug.canvas);
 
@@ -339,6 +339,7 @@ export class Aard {
     // the first detection look like a micro correction and the crop would not be re-applied
     this.appliedEdges = undefined;
     this.pendingMicroCorrection = undefined;
+    this.debugConfig.debugUi?.clearMicroPending(false);
 
     if (this.animationFrame !== undefined) {
       window.cancelAnimationFrame(this.animationFrame);
@@ -379,6 +380,7 @@ export class Aard {
       this.mem = initAardMem(this.settings.active.aard);
       this.appliedEdges = undefined;
       this.pendingMicroCorrection = undefined;
+      this.debugConfig.debugUi?.clearMicroPending(false);
     }
 
     await this.main(true);
@@ -745,9 +747,6 @@ export class Aard {
         if (this.testResults.letterboxOrientation === LetterboxOrientation.NotLetterbox) {
           // console.warn('DETECTED NOT LETTERBOX! (resetting)')
           this.updateAspectRatio(this.defaultAr!, {forceReset: true});
-          this.testResults.activeLetterbox.width = 0;
-          this.testResults.activeLetterbox.offset = 0;
-          this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
 
           this.testResults.flags.noLetterbox = true;
           clearTimeout(this.testResults.stability.timeDuration);
@@ -778,16 +777,9 @@ export class Aard {
           // If subtitles are detected and the crop mode requires resetting the AR, we apply the default AR with the FitVideo variant.
           if (arConf.subtitles.subtitleCropMode === AardSubtitleCropMode.ResetAR) {
             this.updateAspectRatio(this.defaultAr!, {forceReset: true, arVariant: ArVariant.FitVideo});
-            this.testResults.activeLetterbox.width = 0;
-            this.testResults.activeLetterbox.offset = 0;
-            this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
             this.timers.pauseUntil = Date.now() + arConf.subtitles.resumeAfter;
           } else if (arConf.subtitles.subtitleCropMode === AardSubtitleCropMode.ResetAndDisable) {
             this.updateAspectRatio(this.defaultAr!, {forceReset: true, arVariant: ArVariant.FitVideo});
-            this.testResults.activeLetterbox.width = 0;
-            this.testResults.activeLetterbox.offset = 0;
-            this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
-
             this.status.autoDisabled = true;
           }
 
@@ -818,15 +810,12 @@ export class Aard {
               && this.testResults.subtitleScan.regions.top.firstImage < this.testResults.stability.lastAppliedFrontOffset - 2
             ) || this.testResults.subtitleScan.regions.bottom.firstImage > this.testResults.stability.lastAppliedBackOffset + 2
           ) {
-            this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
             this.testResults.flags.cropInvalidated = true;
             this.testResults.activeLetterbox.consecutiveInvalidations++;
 
             if (this.testResults.activeLetterbox.consecutiveInvalidations > arConf.stability.arSampleCount) {
               this.testResults.activeLetterbox.consecutiveInvalidations = 0;
 
-              this.testResults.activeLetterbox.width = 0;
-              this.testResults.activeLetterbox.offset = 0;
               this.updateAspectRatio(this.defaultAr!, {forceReset: true});
             }
           }
@@ -872,10 +861,7 @@ export class Aard {
                 this.testResults.stability.timeDuration = setTimeout(
                   () => {
                     this.testResults.flags.arStable = true;
-                    this.updateAspectRatio(finalAr, {uncertainDetection: false, forceReset: false});
-                    // this.testResults.activeLetterbox.width = this.testResults.letterboxSize;
-                    // this.testResults.activeLetterbox.offset = this.testResults.letterboxOffset;
-                    this.testResults.activeLetterbox.orientation = this.testResults.letterboxOrientation;
+                    this.updateAspectRatio(finalAr);
 
                     if (this.canvasStore.debug) {
                       // this.canvasStore.debug.drawBuffer(imageData);
@@ -917,12 +903,10 @@ export class Aard {
             break processUpdate;
           }
 
+
           this.testResults.flags.arStable = true;
           this.testResults.flags.arUnstable = false;
           this.updateAspectRatio(finalAr);
-          // this.testResults.activeLetterbox.width = this.testResults.letterboxSize;
-          // this.testResults.activeLetterbox.offset = this.testResults.letterboxOffset;
-          this.testResults.activeLetterbox.orientation = this.testResults.letterboxOrientation;
         } else {
           this.testResults.aspectRatioUncertain = true;
         }
@@ -2367,7 +2351,19 @@ export class Aard {
   /**
    * Updates aspect ratio if new aspect ratio is different enough from the old one
    */
-  private updateAspectRatio(ar: number, options?: {uncertainDetection?: boolean, forceReset?: boolean, arVariant?: ArVariant}) {
+  private updateAspectRatio(
+    ar: number,
+    options?: {
+      uncertainDetection?: boolean,
+      forceReset?: boolean,
+      arVariant?: ArVariant,
+      activeLetterboxOverride?: {
+        width: number,
+        offset: number,
+        orientation: LetterboxOrientation
+      }
+    }
+  ) {
     if (options?.forceReset) {
       this.testResults.stability.lastAppliedFrontOffset = 0;
       this.testResults.stability.lastAppliedBackOffset = 0;
@@ -2383,81 +2379,99 @@ export class Aard {
       return false;
     }
 
-    const maxRatio = Math.max(ar, this.testResults.activeAspectRatio);
-    const diff = Math.abs(ar - this.testResults.activeAspectRatio);
-    const variance = this.settings.active.aard.allowedArVariance;  // in lines
+    const isInBounds = ar > this.settings.active.aard.limits.minAr && ar < this.settings.active.aard.limits.maxAr;
+    const sameOrientation = this.testResults.activeLetterbox.orientation === this.testResults.letterboxOrientation;
+    const letterboxDiff = Math.abs(this.testResults.letterboxSize - this.testResults.activeLetterbox.width);
+    const previousAr = this.videoData.resizer.lastAr;
 
-    const front = this.testResults.aspectRatioCheck.frontCandidate;
-    const back = this.testResults.aspectRatioCheck.backCandidate;
+    if (!isInBounds && !options?.forceReset) {
+      // do nothing for out of bounds (unless options.forceReset is present
+      // if options.forceReset is present, this is no longer our circus and these are no longer our monkeys
+      this.testResults.aspectRatioUncertain = true;
+      this.testResults.aspectRatioUpdated = false;
+      return false;
+    }
 
-    const visibleLines = back - front;
-    const arVariance = visibleLines > 0 ? variance / visibleLines : variance;
+    let transitionTime = 0;
 
-    const offsetMoved = this.appliedEdges
-      ? Math.abs(front - this.appliedEdges.front + back - this.appliedEdges.back)
-      : Math.abs(this.testResults.letterboxOffset * 2);
-    let shouldApply = (diff / maxRatio) > arVariance || !!options?.forceReset
-      || offsetMoved > variance
-      || (!!this.appliedEdges && this.appliedEdges.orientation !== this.testResults.letterboxOrientation);
-    let transitionTime: number | undefined = options?.forceReset ? 0 : undefined;
-
-    const transitions = this.settings.active.aard.transitions;
-
-    if (options?.forceReset || !transitions?.enabled || !this.appliedEdges) {
+    // if we force reset, there's some special rules.
+    if (options?.forceReset) {
       this.pendingMicroCorrection = undefined;
+      this.debugConfig.debugUi?.clearMicroPending(true);
+      this.appliedEdges = undefined;
+
+      this.testResults.activeLetterbox.width = 0;
+      this.testResults.activeLetterbox.offset = 0;
+      this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
     } else {
-      const moved = Math.abs(front - this.appliedEdges.front) + Math.abs(back - this.appliedEdges.back);
+      const transitions = this.settings.active.aard.transitions;
+      const isMicroChange = sameOrientation && letterboxDiff > 0 && letterboxDiff <= transitions.microCorrections.maxDelta && !options?.forceReset;
+      const isSmallChange = sameOrientation && letterboxDiff > transitions.microCorrections.maxDelta && letterboxDiff <= transitions.smallCorrections.maxDelta && !options?.forceReset;
 
-      if (moved <= variance && this.appliedEdges.orientation === this.testResults.letterboxOrientation) {
-        shouldApply = false;
+      const applyMicroChange = transitions.enabled && transitions.microCorrections.enabled;
 
-        if (moved > 0 && transitions.microCorrections?.enabled) {
+      const front = this.testResults.aspectRatioCheck.frontCandidate;
+      const back = this.testResults.aspectRatioCheck.backCandidate;
+
+      if (isMicroChange) {
+        // micro changes are ignored by default
+        if (applyMicroChange) {
           const now = Date.now();
           if (this.pendingMicroCorrection?.front !== front || this.pendingMicroCorrection?.back !== back) {
             this.pendingMicroCorrection = {front, back, since: now};
           }
-          if (now - this.pendingMicroCorrection.since >= transitions.microCorrections.stableFor) {
-            shouldApply = true;
-            transitionTime = transitions.microCorrections.transitionTime;
+          if (now - this.pendingMicroCorrection.since < transitions.microCorrections.stableFor) {
+            this.debugConfig.debugUi?.setMicroPending(front, back);
+            return;
           }
+          this.debugConfig.debugUi?.clearMicroPending(false);
+          transitionTime = transitions.microCorrections.transitionTime;
         } else {
-          this.pendingMicroCorrection = undefined;
+          return false;
         }
-      } else {
-        shouldApply = true;
+      } else if (isSmallChange) {
+        transitionTime = transitions.smallCorrections.transitionTime;
         this.pendingMicroCorrection = undefined;
-
-        if (transitions.smallCorrections?.enabled && moved <= transitions.smallCorrections.maxDelta) {
-          transitionTime = transitions.smallCorrections.transitionTime;
-        }
+        this.debugConfig.debugUi?.clearMicroPending(true);
+      } else {
+        this.pendingMicroCorrection = undefined;
+        this.debugConfig.debugUi?.clearMicroPending(true);
       }
-    }
 
-    if (shouldApply) {
-      const pillarbox = this.testResults.letterboxOrientation === LetterboxOrientation.Pillarbox;
-      this.appliedEdges = options?.forceReset ? undefined : {front, back, orientation: this.testResults.letterboxOrientation};
-      this.videoData.resizer.updateAr({
-        type: AspectRatioType.AutomaticUpdate,
-        ratio: ar,
-        offset: options?.forceReset ? 0 : this.testResults.letterboxOffset / (pillarbox ? this.canvasStore.main.width : this.canvasStore.main.height),
-        offsetAxis: pillarbox ? 'x' : 'y',
-        variant: options?.arVariant ?? this.arVariant,
-        transitionTime,
-      });
+      this.appliedEdges = {front, back, orientation: this.testResults.letterboxOrientation};
+
+      if (this.videoData.resizer.lastAr !== previousAr) {
+        this.debugConfig.debugUi?.recordArChange(transitionTime > 0 ? (isSmallChange ? 'small' : 'micro') : 'normal');
+      }
+
       this.testResults.activeAspectRatio = ar;
       this.testResults.appliedAr = ar;
-
-      if (!options?.uncertainDetection) {
-        if (this.settings.active.aard.autoDisable.onFirstChange) {
-          this.status.autoDisabled = true;
-        }
-        if (this.settings.active.aard.autoDisable.ifNotChanged) {
-          this.timers.autoDisableAt = Date.now() + this.settings.active.aard.autoDisable.ifNotChangedTimeout;
-        }
-      }
-
-      this.testResults.aspectRatioUpdated = true;
+      this.testResults.activeLetterbox.width = this.testResults.letterboxSize;
+      this.testResults.activeLetterbox.offset = this.testResults.letterboxOffset;
+      this.testResults.activeLetterbox.orientation = this.testResults.letterboxOrientation;
     }
+
+    const pillarbox = this.testResults.letterboxOrientation === LetterboxOrientation.Pillarbox;
+    this.videoData.resizer.updateAr({
+      type: AspectRatioType.AutomaticUpdate,
+      ratio: ar,
+      offset: options?.forceReset ? 0 : this.testResults.letterboxOffset / (pillarbox ? this.canvasStore.main.width : this.canvasStore.main.height),
+      offsetAxis: pillarbox ? 'x' : 'y',
+      variant: options?.arVariant ?? this.arVariant,
+      transitionTime,
+    });
+
+
+    if (!options?.uncertainDetection) {
+      if (this.settings.active.aard.autoDisable.onFirstChange) {
+        this.status.autoDisabled = true;
+      }
+      if (this.settings.active.aard.autoDisable.ifNotChanged) {
+        this.timers.autoDisableAt = Date.now() + this.settings.active.aard.autoDisable.ifNotChangedTimeout;
+      }
+    }
+
+    this.testResults.aspectRatioUpdated = true;
   }
 
   private updateArCache() {

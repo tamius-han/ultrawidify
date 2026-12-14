@@ -155,7 +155,7 @@
       <div class="field" >
         <div class="label">When letterbox changes by less than:</div>
         <div class="range-input">
-          <input type="text" :value="aardSettings.allowedArVariance" :disabled="!transitionSettings.enabled || !transitionSettings.microCorrections.enabled" @change="setNumericSetting(aardSettings, 'allowedArVariance', $event)">
+          <input type="text" :value="aardSettings.transitions.microCorrections.maxDelta" :disabled="!transitionSettings.enabled || !transitionSettings.microCorrections.enabled" @change="setNumericSetting(aardSettings, 'allowedArVariance', $event)">
           <div class="unit">lines</div>
         </div>
         <InfoButton>

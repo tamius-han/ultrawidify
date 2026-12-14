@@ -17,8 +17,11 @@ export class AardDebugUi {
   uiVisibility: any = {};
   debugResults: AardDebugResults = new AardDebugResults(() => this.updatePerformanceResults(false));
 
-  constructor(aard: Aard) {
+  constructor(aard: Aard, private video: HTMLVideoElement) {
     this.aard = aard;
+    this.video.addEventListener('transitionrun', this.onTransitionRun);
+    this.video.addEventListener('transitionend', this.onTransitionEnd);
+    this.video.addEventListener('transitioncancel', this.onTransitionEnd);
 
     this.uiVisibility = {
       //                 vvvv vvv vvv vvvvv vvvv v bralnem kotičku se losamo ts napak
@@ -357,7 +360,34 @@ export class AardDebugUi {
 
   destroyContainer() {
     window.removeEventListener('resize', this.clampWindows);
+    this.video.removeEventListener('transitionrun', this.onTransitionRun);
+    this.video.removeEventListener('transitionend', this.onTransitionEnd);
+    this.video.removeEventListener('transitioncancel', this.onTransitionEnd);
     this.uiAnchorElement.remove();
+  }
+
+  private onTransitionRun = (event: TransitionEvent) => {
+    if (event.target === this.video && event.propertyName === 'transform') {
+      this.debugResults.transitionStarted();
+    }
+  };
+
+  private onTransitionEnd = (event: TransitionEvent) => {
+    if (event.target === this.video && event.propertyName === 'transform') {
+      this.debugResults.transitionEnded();
+    }
+  };
+
+  setMicroPending(front: number, back: number) {
+    this.debugResults.setMicroPending(front, back);
+  }
+
+  clearMicroPending(cancelled: boolean) {
+    this.debugResults.clearMicroPending(cancelled);
+  }
+
+  recordArChange(kind: 'normal' | 'small' | 'micro') {
+    this.debugResults.recordArChange(kind);
   }
 
   attachCanvases(sample: HTMLCanvasElement, debug: HTMLCanvasElement) {
@@ -503,6 +533,7 @@ export class AardDebugUi {
     if (testResults.aspectRatioUpdated && this.pauseOnArCheck) {
       (this.aard as any).video.pause();
       this.aard.stop();
+      forceChartUpdate = true;
     }
 
     this.debugResults.updateStatus(testResults, timers);
