@@ -14,7 +14,6 @@ export interface AardTestResult_SubtitleRegion {
   imageUncertain: boolean,
 
   hasSubtitle: boolean,
-  subtitleUncertain: boolean,
   subtitlesUnstable: boolean,
   subtitleConfirmations: number,  // how many times was subtitle detected in the region
 
@@ -76,7 +75,7 @@ export interface AardTestResults {
   appliedAr: number,
 
   letterboxSize: number,
-  letterboxOffset: number,
+  letterboxOffset: number,  // signed canvas lines; positive means the content is shifted toward the bottom/right
   letterboxSizeWithSubtitles: number,
   aspectRatioInvalid: boolean,
   levels: {
@@ -134,6 +133,8 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
     lastValidLetterboxOrientation: LetterboxOrientation.NotKnown,
     blackLevel: settings.blackLevels.defaultBlack,
     blackThreshold: 16,
+    detectedAr: -1,
+    appliedAr: -1,
     guardLine: {
       front: -1,
       back: -1,
@@ -232,7 +233,7 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
       ratioIndex: 0,
       deltas: new Array<number>(+settings.stability.deltaSampleCount).fill(0),
       ratios: new Array<number>(+settings.stability.arSampleCount).fill(0),
-      timeDuration: undefined,
+      timeDuration: setTimeout(() => {}, 0), // dummy timeout
       lastAppliedFrontOffset: 0,
       lastAppliedBackOffset: 0,
     },
