@@ -84,7 +84,7 @@ export class AardDebugUi {
                 &.problem { --on-color: #f00; }
                 &.marginal { --on-color: #ff0; }
                 &.uncertain { --on-color: #4e4eff; }
-                &.pourpel { --on-color: #480064; }
+                &.pourpel { --on-color: #64259f; }
               }
 
               .off {
@@ -200,7 +200,7 @@ export class AardDebugUi {
               <div><span style="color: #f00;">×</span> final first invalidation (if distinct)</div>
               <div><span style="color: #00f1c1;">▶</span> final first image</div>
               <div><span style="color: #4e4eff;">▶</span> final first subtitle</div>
-              <div><span style="color: #480064;">+</span> last applied offset (no first image)</div>
+              <div><span style="color: #64259f;">+</span> last applied offset (no first image)</div>
             </div>
           </div>
         </div>

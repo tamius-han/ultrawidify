@@ -142,7 +142,7 @@ export class GlDebugCanvas extends GlCanvas {
     78 / 255, 78 / 255, 1.0, // 18 - first subtitle
     0.0, 241 / 255, 193 / 255, // 19 - first image
     0.0, 0.0, 0.0,      // 20 - marker outline
-    72 / 255, 0.0, 100 / 255, // 21 - last applied offset
+    100 / 255, 37 / 255, 159 / 255, // 21 - last applied offset
     0.0, 0.0, 0.0,      // 22
     0.0, 0.0, 0.0,      // 23
     0.0, 0.0, 0.0,      // 24
