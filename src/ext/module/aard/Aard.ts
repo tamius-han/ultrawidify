@@ -646,6 +646,13 @@ export class Aard {
           return;
         }
 
+        // Update AR cache:
+        //     * file AR
+        //     * canvas AR
+        //     * canvas AR stretch
+        //     * compensated width (px)
+        this.updateArCache();
+
         // STEP 1:
         // Test if corners are black. If they're not, we can immediately quit the loop.
         // For performances of measurements, checking orientation of letterbox is part of fastBlackLevel
@@ -2430,49 +2437,26 @@ export class Aard {
     }
   }
 
+  private updateArCache() {
+    const fileAr = this.video.videoWidth / this.video.videoHeight;
+    this.mem.arCache.fileAr = fileAr;
+    this.mem.arCache.canvasAr = this.canvasStore.main.width / this.canvasStore.main.height;
+    this.mem.arCache.canvasArStretch = fileAr / this.mem.arCache.canvasAr;
+    this.mem.arCache.compensatedWidth = this.canvasStore.main.width * this.mem.arCache.canvasArStretch;
+  }
+
   /**
    * Calculates video's current aspect ratio based on data in testResults.
    * @returns
    */
   private getAr(): number {
-    const fileAr = this.video.videoWidth / this.video.videoHeight;
-    const canvasAr = this.canvasStore.main.width / this.canvasStore.main.height;
-
-    const compensatedWidth = fileAr === canvasAr ? this.canvasStore.main.width : this.video.videoWidth * this.canvasStore.main.height / (this.video.videoHeight);
-
-    // console.log(`
-    //   ———— ASPECT RATIO CALCULATION: —————
-
-    //   canvas size: ${this.canvasStore.main.width} x ${this.canvasStore.main.height} (1:${this.canvasStore.main.width / this.canvasStore.main.height})
-    //   file size: ${this.video.videoWidth} x ${this.video.videoHeight} (1:${this.video.videoWidth / this.video.videoHeight})
-
-    //   compensated size: ${compensatedWidth} x ${this.canvasStore.main.height} (1:${compensatedWidth / this.canvasStore.main.height})
-
-    //   letterbox height: ${this.testResults.letterboxWidth}
-    //   net video height: ${this.canvasStore.main.height - (this.testResults.letterboxWidth * 2)}
-
-    //   calculated aspect ratio -----
-
-    //          ${compensatedWidth}               ${compensatedWidth}         ${compensatedWidth}
-    //     ——————————————— = —————————————— = —————— =  ${compensatedWidth / (this.canvasStore.main.height - (this.testResults.letterboxWidth * 2))}
-    //      ${this.canvasStore.main.height} - 2 x ${this.testResults.letterboxWidth}       ${this.canvasStore.main.height} - ${2 * this.testResults.letterboxWidth}       ${this.canvasStore.main.height - (this.testResults.letterboxWidth * 2)}
-    // `);
-
     if (this.testResults.letterboxOrientation === LetterboxOrientation.Pillarbox) {
-      const compensationFactor = compensatedWidth / this.canvasStore.main.width;
-      const pillarboxCompensated = (this.testResults.letterboxSize * 2 * compensationFactor);
+      const pillarboxCompensated = (this.testResults.letterboxSize * 2 * this.mem.arCache.canvasArStretch);
 
-      return (compensatedWidth - pillarboxCompensated) / this.canvasStore.main.height;
+      return ((this.mem.arCache.compensatedWidth - pillarboxCompensated) / this.canvasStore.main.height);
     } else {
       const heightWithoutLetterbox = this.canvasStore.main.height - (this.testResults.letterboxSize * 2);
-
-      // TODO: set flag if subtitles are far enough from edge to avoid getting cropped
-      // if (this.testResults.subtitleDetected) {
-      //   const hwlWithSubtitles = this.canvasStore.main.height - (this.testResults.letterboxSizeWithSubtitles * 2)
-      //   const subtitleRatio = compensatedWidth / hwlWithSubtitles;
-
-      // }
-      return compensatedWidth / heightWithoutLetterbox;
+      return this.mem.arCache.compensatedWidth / heightWithoutLetterbox;
     }
   }
 

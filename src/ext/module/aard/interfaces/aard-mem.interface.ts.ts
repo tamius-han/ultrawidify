@@ -15,6 +15,23 @@ export interface AardMem_SubtitleScan {
 export interface AardMem {
   subtitleScan: AardMem_SubtitleScan,
   imageCertaintyCache: number[],
+
+  arCache: {
+    fileAr: number,
+    canvasAr: number,
+
+    /**
+     * canvas is always at fixed aspect ratio. This means videos in non-16:9 values will get squished to
+     * 16:9 aspect ratio. Chosen strategy of this addon is to assume that the video is being stretched
+     * horizontally in such scenarios.
+     *
+     * canvasArStretch:  multiply canvas width by this much in order to get how wide the video would be,
+     *                   if it were unstretched and displayed at the same height as our sampling canvas
+     * compensatedWidth: canvas.width * canvasArStretch
+     */
+    canvasArStretch: number,
+    compensatedWidth: number,
+  }
 }
 
 let totalPhaseArraySize: number;
@@ -39,7 +56,13 @@ export function initAardMem(settings: AardSettings): AardMem {
       subtitleFullPhases: createPhaseBuffer(),
       phaseLengthFrequency: new Array<number>(settings.subtitles.maxValidLetter + 1).fill(0),
     },
-    imageCertaintyCache: new Array<number>(Math.max(settings.canvasDimensions.sampleCanvas.width, settings.canvasDimensions.sampleCanvas.height)).fill(0)
+    imageCertaintyCache: new Array<number>(Math.max(settings.canvasDimensions.sampleCanvas.width, settings.canvasDimensions.sampleCanvas.height)).fill(0),
+    arCache: {
+      canvasAr: 0,
+      fileAr: 0,
+      canvasArStretch: 0,
+      compensatedWidth: 0,
+    }
   }
 }
 
