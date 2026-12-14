@@ -567,12 +567,6 @@ export class Aard {
     const lastAr = this.testResults.stability.ratios[this.testResults.stability.ratioIndex];
     this.testResults.stability.ratioIndex = (this.testResults.stability.ratioIndex + 1) % this.testResults.stability.ratios.length;
     this.testResults.stability.ratios[this.testResults.stability.ratioIndex] = this.testResults.detectedAr;
-
-    // delta direction is important!
-    const delta = this.testResults.detectedAr - lastAr;
-
-    this.testResults.stability.deltas[this.testResults.stability.deltaIndex] = delta;
-    this.testResults.stability.deltaIndex = (this.testResults.stability.deltaIndex + 1) % this.testResults.stability.deltas.length;
   }
 
   /**
@@ -807,8 +801,8 @@ export class Aard {
           // let's see if we require invalidations:
           if ((
               this.testResults.subtitleScan.regions.top.firstImage !== -1
-              && this.testResults.subtitleScan.regions.top.firstImage < this.testResults.stability.lastAppliedFrontOffset - 2
-            ) || this.testResults.subtitleScan.regions.bottom.firstImage > this.testResults.stability.lastAppliedBackOffset + 2
+              && this.testResults.subtitleScan.regions.top.firstImage < this.testResults.stability.lastAppliedFrontOffset - 4
+            ) || this.testResults.subtitleScan.regions.bottom.firstImage > this.testResults.stability.lastAppliedBackOffset + 4
           ) {
             this.testResults.flags.cropInvalidated = true;
             this.testResults.activeLetterbox.consecutiveInvalidations++;
@@ -2397,7 +2391,13 @@ export class Aard {
     // if we force reset, there's some special rules.
     if (options?.forceReset) {
       this.pendingMicroCorrection = undefined;
-      this.debugConfig.debugUi?.clearMicroPending(true);
+
+      if (this.debugConfig.debugUi) {
+        this.debugConfig.debugUi.clearMicroPending(true);
+        if (this.videoData.resizer.lastAr !== previousAr) {
+          this.debugConfig.debugUi.recordArChange('normal');
+        }
+      }
       this.appliedEdges = undefined;
 
       this.testResults.activeLetterbox.width = 0;
@@ -2413,7 +2413,14 @@ export class Aard {
       const front = this.testResults.aspectRatioCheck.frontCandidate;
       const back = this.testResults.aspectRatioCheck.backCandidate;
 
-      if (isMicroChange) {
+      if (isSmallChange) {
+        if (transitions.enabled && transitions.smallCorrections.enabled) {
+          transitionTime = transitions.smallCorrections.transitionTime;
+          this.debugConfig.debugUi?.recordArChange('small');
+        }
+        this.pendingMicroCorrection = undefined;
+        this.debugConfig.debugUi?.clearMicroPending(true);
+      } else if (isMicroChange) {
         // micro changes are ignored by default
         if (applyMicroChange) {
           const now = Date.now();
@@ -2422,27 +2429,30 @@ export class Aard {
           }
           if (now - this.pendingMicroCorrection.since < transitions.microCorrections.stableFor) {
             this.debugConfig.debugUi?.setMicroPending(front, back);
-            return;
+            return false;
           }
-          this.debugConfig.debugUi?.clearMicroPending(false);
+          if (this.debugConfig.debugUi) {
+            this.debugConfig.debugUi?.clearMicroPending(false);
+            this.debugConfig.debugUi?.recordArChange('micro');
+          }
           transitionTime = transitions.microCorrections.transitionTime;
         } else {
+          console.log("Micro change ignored");
           return false;
         }
-      } else if (isSmallChange) {
-        transitionTime = transitions.smallCorrections.transitionTime;
+      } else  {
         this.pendingMicroCorrection = undefined;
-        this.debugConfig.debugUi?.clearMicroPending(true);
-      } else {
-        this.pendingMicroCorrection = undefined;
-        this.debugConfig.debugUi?.clearMicroPending(true);
+
+        if (this.debugConfig.debugUi) {
+          this.debugConfig.debugUi.clearMicroPending(true);
+
+          if (this.videoData.resizer.lastAr !== previousAr) {
+            this.debugConfig.debugUi.recordArChange('normal');
+          }
+        }
       }
 
       this.appliedEdges = {front, back, orientation: this.testResults.letterboxOrientation};
-
-      if (this.videoData.resizer.lastAr !== previousAr) {
-        this.debugConfig.debugUi?.recordArChange(transitionTime > 0 ? (isSmallChange ? 'small' : 'micro') : 'normal');
-      }
 
       this.testResults.activeAspectRatio = ar;
       this.testResults.appliedAr = ar;
