@@ -318,7 +318,7 @@ class PlayerData {
     const uiSettings = this.videoData.settings.active.ui.inPlayer;
     if (
       !this.siteSettings.canRunExtension(this.environment)
-      || !this.siteSettings.canRunUI(this.environment)
+      || (!this.siteSettings.canRunUI(this.environment) && !uiSettings.activateWithCtrl)
       || (uiSettings.activation === 'none' && !uiSettings.activateWithCtrl)
       || !playerDimensions
       || typeof playerDimensions.width !== 'number'
@@ -329,6 +329,11 @@ class PlayerData {
 
     return playerDimensions.width >= window.innerWidth * uiSettings.minEnabledWidth
       && playerDimensions.height >= window.innerHeight * uiSettings.minEnabledHeight;
+  }
+
+  isSiteEnabledForInPlayerUI(): boolean {
+    return this.siteSettings.canRunExtension(this.environment)
+      && this.siteSettings.canRunUI(this.environment);
   }
 
   /**

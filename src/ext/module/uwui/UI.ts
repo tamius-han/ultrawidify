@@ -324,6 +324,7 @@ class UI {
       const menuConfig = {
         isGlobal: this.isGlobal,
         ui: this.settings.active.ui.inPlayer,
+        siteSettingsAllowUI: this.playerData.isSiteEnabledForInPlayerUI(),
         options,
         items: [
           {

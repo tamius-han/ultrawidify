@@ -26,6 +26,7 @@ export enum MenuPosition {
 export interface MenuConfig {
   isGlobal?: boolean;
   ui: InPlayerUIOptions;
+  siteSettingsAllowUI: boolean;
   options?: {forceShow?: boolean};
   items: MenuItemConfig[];
 }

@@ -353,7 +353,11 @@ export class ClientMenu {
       // Depending on user settings, UI can be triggered even if we aren't holding CTRL
       this.isWithinActivation = this.config.ui.activateWithCtrl && e.ctrlKey;
 
-      if (!this.isWithinActivation && this.config.ui.activation !== 'none') {
+      if (
+        !this.isWithinActivation
+        && this.config.siteSettingsAllowUI
+        && this.config.ui.activation !== 'none'
+      ) {
         // Layout shifts and scrolling can move the player without changing its size.
         recalculateGeometry();
         if (activationRadius) {
