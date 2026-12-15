@@ -1,4 +1,3 @@
-import ExtensionMode from '@src/common/enums/ExtensionMode.enum';
 import { PlayerDetectionMode } from '@src/common/enums/PlayerDetectionMode.enum';
 import { ExtensionEnvironment } from '@src/common/interfaces/SettingsInterface';
 import { collectionHas, equalish } from '@src/common/utils/comparators';
@@ -282,42 +281,54 @@ class PlayerData {
    * @returns
    */
   deferredUiInitialization(playerDimensions = this.dimensions) {
-    if (this.ui || this.siteSettings.data.enableUI === ExtensionMode.Disabled) {
+    if (this.ui) {
+      this.ui.refreshExtensionMenu();
       return;
     }
 
-    if (
-      this.isFullscreen
-      || (
-        this.siteSettings.data.enableUI >= ExtensionMode.FullScreen
-        && playerDimensions.width > 1208
-        && playerDimensions.height > 720
-      )
-    ) {
-
-      this.ui = new UI(
-        'ultrawidifyUi',
-        {
-          parentElement: this.element,
-          eventBus: this.eventBus,
-          playerData: this,
-          uiSettings: this.videoData.settings.active.ui,
-          siteSettings: this.siteSettings,
-          settings: this.videoData.settings,
-        }
-      );
-
-      if (this.runLevel < RunLevel.UIOnly) {
-        this.ui?.disable();
-      }
-      if (this.runLevel >= RunLevel.UIOnly) {
-        this.ui?.enable();
-        this.startChangeDetection();
-      }
-      if (this.runLevel >= RunLevel.CustomCSSActive) {
-        this.element.classList.add(this.playerCssClass);
-      }
+    if (!this.isInPlayerUIEnabled(playerDimensions)) {
+      return;
     }
+
+    this.ui = new UI(
+      'ultrawidifyUi',
+      {
+        parentElement: this.element,
+        eventBus: this.eventBus,
+        playerData: this,
+        uiSettings: this.videoData.settings.active.ui,
+        siteSettings: this.siteSettings,
+        settings: this.videoData.settings,
+      }
+    );
+
+    if (this.runLevel < RunLevel.UIOnly) {
+      this.ui?.disable();
+    }
+    if (this.runLevel >= RunLevel.UIOnly) {
+      this.ui?.enable();
+      this.startChangeDetection();
+    }
+    if (this.runLevel >= RunLevel.CustomCSSActive) {
+      this.element.classList.add(this.playerCssClass);
+    }
+  }
+
+  isInPlayerUIEnabled(playerDimensions = this.dimensions): boolean {
+    const uiSettings = this.videoData.settings.active.ui.inPlayer;
+    if (
+      !this.siteSettings.canRunExtension(this.environment)
+      || !this.siteSettings.canRunUI(this.environment)
+      || (uiSettings.activation === 'none' && !uiSettings.activateWithCtrl)
+      || !playerDimensions
+      || typeof playerDimensions.width !== 'number'
+      || typeof playerDimensions.height !== 'number'
+    ) {
+      return false;
+    }
+
+    return playerDimensions.width >= window.innerWidth * uiSettings.minEnabledWidth
+      && playerDimensions.height >= window.innerHeight * uiSettings.minEnabledHeight;
   }
 
   /**
@@ -360,6 +371,7 @@ class PlayerData {
 
     // because this is often caused by the UI
     this.handlePlayerTreeRequest();
+    this.deferredUiInitialization();
   }
 
   /**

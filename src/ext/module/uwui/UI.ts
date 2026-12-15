@@ -1,4 +1,3 @@
-import ExtensionMode from '@src/common/enums/ExtensionMode.enum';
 import { ClientMenu } from './ClientMenu';
 import EventBus from '../EventBus';
 import PlayerData from '../video-data/PlayerData';
@@ -82,15 +81,15 @@ class UI {
         'reload-menu': {
           function: () => {
             this.createExtensionMenu({forceShow: true});
-            this.extensionMenu.show({forceShow: true});
+            this.extensionMenu?.show({forceShow: true});
           }
         },
         'force-menu-activator-state': {
           function: (commandData) => {
             if (commandData.visibility) {
-              this.extensionMenu.show({forceShow: true});
+              this.extensionMenu?.show({forceShow: true});
             } else {
-              this.extensionMenu.show({forceShow: false});
+              this.extensionMenu?.show({forceShow: false});
             }
           }
         },
@@ -238,11 +237,11 @@ class UI {
   }
 
   createExtensionMenu(options?: {forceShow?: boolean}) {
-    if (+this.siteSettings?.data.enableUI === ExtensionMode.Disabled || this.isGlobal) {
+    this.extensionMenu?.destroy();
+    this.extensionMenu = undefined;
+
+    if (this.isGlobal || !this.playerData?.isInPlayerUIEnabled()) {
       return; // don't
-    }
-    if (this.extensionMenu) {
-      this.extensionMenu.destroy();
     }
 
     const svgMap = {
@@ -603,6 +602,17 @@ class UI {
       );
 
 
+    }
+  }
+
+  refreshExtensionMenu() {
+    if (!this.playerData?.isInPlayerUIEnabled()) {
+      this.extensionMenu?.destroy();
+      this.extensionMenu = undefined;
+      return;
+    }
+    if (!this.extensionMenu) {
+      this.createExtensionMenu();
     }
   }
 
