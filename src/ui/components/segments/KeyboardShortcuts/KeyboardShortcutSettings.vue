@@ -179,6 +179,7 @@
 
       <!-- CROP (zoom @ fit video -->
       <div
+        v-if="settings.active.ui.general.showAdvancedOptions"
         class="keyboard-shortcut-row"
       >
         <div
@@ -200,10 +201,10 @@
           </div>
         </div>
       </div>
-      <div>
+      <div v-if="settings.active.ui.general.showAdvancedOptions">
         <!-- Here just to break even/odd -->
       </div>
-      <template v-if="groupVisible.crop">
+      <template v-if="settings.active.ui.general.showAdvancedOptions && groupVisible.crop">
         <KeyboardShortcutEntry
           v-for="command in settings.active.commands.crop
             .filter(x => (x?.arguments?.type === AspectRatioType.Fixed || x?.arguments?.type === AspectRatioType.Automatic || x?.arguments?.type === AspectRatioType.Cycle)  && x?.arguments?.variant === ArVariant.FitVideo)
@@ -236,6 +237,7 @@
 
       <!-- ZOOM (@ fill frame) -->
       <div
+        v-if="settings.active.ui.general.showAdvancedOptions"
         class="keyboard-shortcut-row"
       >
         <div
@@ -257,10 +259,10 @@
           </div>
         </div>
       </div>
-      <div>
+      <div v-if="settings.active.ui.general.showAdvancedOptions">
         <!-- Here just to break even/odd -->
       </div>
-      <template v-if="groupVisible['fill-frame']">
+      <template v-if="settings.active.ui.general.showAdvancedOptions && groupVisible['fill-frame']">
         <KeyboardShortcutEntry
           v-for="command in settings.active.commands.crop
             .filter(x => (x?.arguments?.type === AspectRatioType.Fixed || x?.arguments?.type === AspectRatioType.Automatic || x?.arguments?.type === AspectRatioType.Cycle)  && x?.arguments?.variant === ArVariant.FillFrame)
@@ -293,6 +295,7 @@
 
       <!-- ZOOM (unconstrained) -->
       <div
+        v-if="settings.active.ui.general.showAdvancedOptions"
         class="keyboard-shortcut-row"
       >
         <div
@@ -314,10 +317,10 @@
           </div>
         </div>
       </div>
-      <div>
+      <div v-if="settings.active.ui.general.showAdvancedOptions">
         <!-- Here just to break even/odd -->
       </div>
-      <template v-if="groupVisible.unconstrained">
+      <template v-if="settings.active.ui.general.showAdvancedOptions && groupVisible.unconstrained">
         <KeyboardShortcutEntry
           v-for="command in settings.active.commands.crop
             .filter(x => (x?.arguments?.type === AspectRatioType.Fixed || x?.arguments?.type === AspectRatioType.Automatic || x?.arguments?.type === AspectRatioType.Cycle) && x?.arguments?.variant === ArVariant.None)
