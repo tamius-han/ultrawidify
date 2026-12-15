@@ -2,6 +2,12 @@
 
 ## v7.x
 
+### v7.2.2
+
+* Fix 'cycle ratios' option
+* Fix issue with in-player UI not being appropriately hidden
+* In keyboard/mouse settings page, hide some of the aspect ratio options behind 'show advanced' toggle
+
 ### v7.2.1
 
 * Automatic aspect ratio detection crops now account for letterbox offset

@@ -1,6 +1,13 @@
 <template>
   <p class="mb-4">Full changelog for older versions <a href="https://github.com/tamius-han/ultrawidify/blob/master/CHANGELOG.md" target="_blank">is available here</a>.</p>
 
+  <p>Changes in version <b class="font-semibold text-primary-400">7.2.2</b>:</p>
+  <ul>
+    <li>Fix 'cycle ratios' option</li>
+    <li>Fix issue with in-player UI not being appropriately hidden</li>
+    <li>In keyboard/mouse settings page, hide some of the aspect ratio options behind 'show advanced' toggle</li>
+  </ul>
+
   <p>Changes in version <b class="font-semibold text-primary-400">7.2.1</b>:</p>
   <ul>
     <li>Automatic aspect ratio detection crops now account for letterbox offset</li>
