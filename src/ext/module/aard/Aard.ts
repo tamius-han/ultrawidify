@@ -1465,8 +1465,34 @@ export class Aard {
 
     // If aspect ratio detection is uncertain, subtitle detection uses last applied edge offsets instead of firstImage
     // in order to prevent subtitle detection in non-cropped part of the video.
-    const topEdge = this.testResults.aspectRatioUncertain ? this.testResults.stability.lastAppliedFrontOffset : ssrRegions.top.firstImage;
-    const bottomEdge = this.testResults.aspectRatioUncertain ? this.testResults.stability.lastAppliedBackOffset : ssrRegions.bottom.firstImage;
+    let topEdge, bottomEdge;
+
+    if (this.testResults.aspectRatioUncertain) {
+      const maxCroppedLetterboxSize = lineCount * (1 - (this.mem.arCache.fileAr / this.videoData.player!.aspectRatio));
+
+      // if image is not reliably detected and if last applied front offset is small, max cropped letterbox size (or firstImage,
+      // if firstImage is closer to the edge than max possible letterbox). If lastAppliedOffset is 0, then we might miss subtitles,
+      // which will cause subtitle detection to be skipped. Subtitles might thus be missed, aard might stop getting paused, and
+      // after a while aspect ratio might get applied in a situation where it shouldn't.
+      if (this.testResults.stability.lastAppliedFrontOffset < 1) {
+        topEdge = ssrRegions.top.firstImage === -1
+          ? maxCroppedLetterboxSize
+          : Math.min(maxCroppedLetterboxSize, ssrRegions.top.firstImage);
+      } else {
+        topEdge = this.testResults.stability.lastAppliedFrontOffset;
+      }
+
+      if (this.testResults.stability.lastAppliedBackOffset > lineCount - 2) {
+        bottomEdge = ssrRegions.bottom.firstImage === -1
+          ? lineCount - maxCroppedLetterboxSize
+          : Math.max(lineCount - maxCroppedLetterboxSize, ssrRegions.bottom.firstImage);
+      } else {
+        bottomEdge = this.testResults.stability.lastAppliedBackOffset;
+      }
+    } else {
+      topEdge = ssrRegions.top.firstImage;
+      bottomEdge = ssrRegions.bottom.firstImage;
+    }
 
     // -------------------- firstSubtitle must be a thing  AND first subtitle must be closer to the edge  AND ALSO  first image must not be default placeholder value
     const hasTopSubtitle    =    ssrRegions.top.hasSubtitle && (ssrRegions.top.firstSubtitle < topEdge && topEdge !== -1);
@@ -2376,7 +2402,7 @@ export class Aard {
     const isInBounds = ar > this.settings.active.aard.limits.minAr && ar < this.settings.active.aard.limits.maxAr;
     const sameOrientation = this.testResults.activeLetterbox.orientation === this.testResults.letterboxOrientation;
     const letterboxDiff = Math.abs(this.testResults.letterboxSize - this.testResults.activeLetterbox.width);
-    const previousAr = this.videoData.resizer.lastAr;
+    const previousAr = this.videoData.resizer.lastAr.ratio;
 
     if (!isInBounds && !options?.forceReset) {
       // do nothing for out of bounds (unless options.forceReset is present
@@ -2388,13 +2414,14 @@ export class Aard {
 
     let transitionTime = 0;
 
+
     // if we force reset, there's some special rules.
     if (options?.forceReset) {
       this.pendingMicroCorrection = undefined;
 
       if (this.debugConfig.debugUi) {
         this.debugConfig.debugUi.clearMicroPending(true);
-        if (this.videoData.resizer.lastAr !== previousAr) {
+        if (ar !== previousAr) {
           this.debugConfig.debugUi.recordArChange('normal');
         }
       }
@@ -2437,7 +2464,6 @@ export class Aard {
           }
           transitionTime = transitions.microCorrections.transitionTime;
         } else {
-          console.log("Micro change ignored");
           return false;
         }
       } else  {
@@ -2446,7 +2472,7 @@ export class Aard {
         if (this.debugConfig.debugUi) {
           this.debugConfig.debugUi.clearMicroPending(true);
 
-          if (this.videoData.resizer.lastAr !== previousAr) {
+          if (ar !== previousAr) {
             this.debugConfig.debugUi.recordArChange('normal');
           }
         }
@@ -2465,7 +2491,7 @@ export class Aard {
     this.videoData.resizer.updateAr({
       type: AspectRatioType.AutomaticUpdate,
       ratio: ar,
-      offset: options?.forceReset ? 0 : this.testResults.letterboxOffset / (pillarbox ? this.canvasStore.main.width : this.canvasStore.main.height),
+      offset: this.testResults.activeLetterbox.offset / (pillarbox ? this.canvasStore.main.width : this.canvasStore.main.height),
       offsetAxis: pillarbox ? 'x' : 'y',
       variant: options?.arVariant ?? this.arVariant,
       transitionTime,
