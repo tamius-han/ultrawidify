@@ -149,31 +149,14 @@ class Resizer {
           this.setAr({...config, variant: config.variant});
         } else {
           // if we manually switched to a different aspect ratio, cycle from that ratio forward
-          const lastArIndex = this.cycleableAspectRatios.findIndex(x => x.type === this.lastAr.type && x.ratio === this.lastAr.ratio);
+          const lastArIndex = this.cycleableAspectRatios.findIndex(x => x.type === this.lastAr.type && x.ratio === this.lastAr.ratio && x.variant === undefined);
+
           if (lastArIndex !== -1) {
             this.nextCycleOptionIndex = (lastArIndex + 1) % this.cycleableAspectRatios.length;
           }
 
           this.setAr({...this.cycleableAspectRatios[this.nextCycleOptionIndex], variant: config.variant });
           this.nextCycleOptionIndex = (this.nextCycleOptionIndex + 1) % this.cycleableAspectRatios.length;
-        }
-      }
-    }],
-    'set-ar-zoom': [{
-      function: (config: any) => {
-        this.manualZoom = false; // this only gets called from UI or keyboard shortcuts, making this action safe.
-
-        if (config.type !== AspectRatioType.Cycle) {
-          this.setAr({...config, variant: ArVariant.FillFrame});
-        } else {
-          // if we manually switched to a different aspect ratio, cycle from that ratio forward
-          const lastArIndex = this.cycleableZoomAspectRatios.findIndex(x => x.type === this.lastAr.type && x.ratio === this.lastAr.ratio);
-          if (lastArIndex !== -1) {
-            this.nextCycleOptionIndex = (lastArIndex + 1) % this.cycleableZoomAspectRatios.length;
-          }
-
-          this.setAr({...this.cycleableZoomAspectRatios[this.nextCycleOptionIndex], variant: ArVariant.FillFrame});
-          this.nextCycleOptionIndex = (this.nextCycleOptionIndex + 1) % this.cycleableZoomAspectRatios.length;
         }
       }
     }],
@@ -262,12 +245,7 @@ class Resizer {
 
     this.cycleableAspectRatios =
       (this.settings?.active?.commands?.crop ?? [])
-        .filter(x => [AspectRatioType.FitHeight, AspectRatioType.FitWidth, AspectRatioType.Fixed, AspectRatioType.Reset].includes(x?.arguments?.type))
-        .map(x => x.arguments) as Ar[];
-
-    this.cycleableZoomAspectRatios =
-      (this.settings?.active?.commands?.zoom ?? [])
-        .filter(x => x.action === 'set-ar-zoom' && x.arguments?.type !== AspectRatioType.Cycle)
+        .filter(x => [AspectRatioType.FitHeight, AspectRatioType.FitWidth, AspectRatioType.Fixed, AspectRatioType.Reset].includes(x?.arguments?.type) && x?.arguments?.variant === undefined)
         .map(x => x.arguments) as Ar[];
 
     this.nextCycleOptionIndex = 0;
