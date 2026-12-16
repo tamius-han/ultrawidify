@@ -130,7 +130,8 @@ export default defineComponent({
         case '#updated':
         case '#installed':
         default:
-          await this.setupSettingsPage(segment);
+          const querylessSegment = (segment && segment.split('?')[0] || undefined) as '#settings' | '#updated' | '#installed' | undefined;
+          await this.setupSettingsPage(querylessSegment);
       }
 
       if (segment !== '#popup') {
