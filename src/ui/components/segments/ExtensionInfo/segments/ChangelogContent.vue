@@ -1,6 +1,12 @@
 <template>
   <p class="mb-4">Full changelog for older versions <a href="https://github.com/tamius-han/ultrawidify/blob/master/CHANGELOG.md" target="_blank">is available here</a>.</p>
 
+  <p>Changes in version <b class="font-semibold text-primary-400">7.2.3</b>:</p>
+  <ul>
+    <li>Updated e-mail template for bug reports</li>
+    <li>When onUpdate tab opens, the page no longer appears blank</li>
+  </ul>
+
   <p>Changes in version <b class="font-semibold text-primary-400">7.2.2</b>:</p>
   <ul>
     <li>Fix 'cycle ratios' option</li>

@@ -2,6 +2,11 @@
 
 ## v7.x
 
+### v7.2.3 
+* Fix issue with onUpdated tab not opening correctly
+* Fix dead e-mail link
+* Update e-mail bug report template
+
 ### v7.2.2
 
 * Fix 'cycle ratios' option
