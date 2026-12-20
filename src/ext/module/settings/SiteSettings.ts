@@ -52,9 +52,16 @@ export class SiteSettings {
     this.site = options.site;
 
     this.settings = settings;
-    this.raw = settings.active.sites[this.site];
+
     this.defaultSettings = settings.active.sites['@global'];
     this.blankSettings = settings.active.sites['@empty'];
+
+    if (settings.active.sites[this.site]) {
+      this.raw = settings.active.sites[this.site];
+    } else {
+      this.raw = _cp(this.blankSettings);
+    }
+
 
     this.compileSettingsObject();
 
@@ -477,7 +484,7 @@ export class SiteSettings {
    */
   async ensureSettings()  {
     if (!this.settings.active.sites[this._site]) {
-      this.settings.active.sites[this._site] = _cp(this.data);
+      this.settings.active.sites[this._site] = _cp(this.settings.active.sites['@empty']);
       this.settings.active.sites[this._site].type = SiteSupportLevel.UserDefined;
       await this.settings.saveWithoutReload();
       this.raw = this.settings.active.sites[this._site];
