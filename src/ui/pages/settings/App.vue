@@ -325,28 +325,6 @@ export default defineComponent({
               this.loadFrames();
             }
           },
-          'has-video': {
-            function: (config, context) => {
-              // update site data.
-              // If we're here, then the settings page is being opened from the in-player popup.
-              // This means that config.isIframe can generally be ignored.
-              // However, we absolutely cannot accept iframes as source for this.site when we
-              // open settings window from the extension popup. This needs to be TODO:
-              if (this.site?.host !== config.site) {
-                this.site = {
-                  host: config.site,
-                  frames: [],
-                  hostnames: [],
-                  from: 'has-video, via setup iframe. Settings: ' + !!this.settings + '; site settings: ' + !!this.settings.getSiteSettings({site: config.site.host}),
-                };
-
-                this.siteSettings = this.settings.getSiteSettings({site: this.site.host});
-                this.loadHostnames();
-                this.loadFrames();
-              }
-
-            }
-          },
         });
 
         this.startSitePolling();

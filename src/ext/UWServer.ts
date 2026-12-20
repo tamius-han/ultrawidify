@@ -1,4 +1,3 @@
-import { Runtime } from 'chrome';
 import EventBus from '@src/ext/module/EventBus';
 import Settings from '@src/ext/module/settings/Settings';
 import { ComponentLogger } from '@src/ext/module/logging/ComponentLogger';
@@ -8,6 +7,7 @@ import BrowserDetect from '@src/ext/conf/BrowserDetect';
 import { HostInfo } from '@src/common/interfaces/HostData.interface';
 import { ExtensionEnvironment } from '@src/common/interfaces/SettingsInterface';
 import { CommsOrigin } from '@src/ext/module/comms/comms-origin.enum';
+import { EventBusContext } from '@src/common/interfaces/EventBusMessage.interface';
 
 
 const BASE_LOGGING_STYLES = {
@@ -53,7 +53,7 @@ export default class UWServer {
       function: (message, context) => this.replaceCss(message.oldCssString, message.newCssString, context.comms.sender)
     },
     'get-current-site': {
-      function: (message, context) => this.getCurrentSite(context.comms.sender)
+      function: (message, context) => this.getCurrentSite(context)
     }
   };
 
@@ -300,13 +300,24 @@ export default class UWServer {
     this.selectedSubitem[menu] = subitem;
   }
 
-  async getCurrentSite(sender: Runtime.MessageSender) {
-    // if (!sender?.tab) {
-    //   console.warn('invalid unregisterVideo received!');
-    //   return;
-    // }
-    const tabHostname = await this.getCurrentTabHostname();
-    const site = await this.getVideoTab();
+  async getCurrentSite(context: EventBusContext = {}) {
+    const activeTab = await this.getCurrentTab();
+    const requestingTabId = context.comms?.sourceFrame?.tabId ?? context.comms?.sender?.tab?.id;
+    const requestCameFromPopup = context.origin === CommsOrigin.Popup;
+
+    if (
+      activeTab?.id === undefined
+      || (requestingTabId !== undefined && requestingTabId !== activeTab.id)
+    ) {
+      this.logger.info('getCurrentSite', 'Ignoring request from a tab that is not currently active.', {
+        requestingTabId,
+        activeTabId: activeTab?.id
+      });
+      return;
+    }
+
+    const tabHostname = this.extractHostname(activeTab.url);
+    const site = await this.getVideoTab(activeTab);
 
     // Don't propagate 'INVALID SITE' to the popup.
     if (site.host === 'INVALID SITE') {
@@ -315,7 +326,19 @@ export default class UWServer {
     }
 
     this.logger.info('getCurrentSite', 'Returning data:', {site, tabHostname});
-    console.info('get-current-site : returning data:', {site, tabHostname});
+
+    // The active tab may have changed while the site data was being assembled.
+    if ((await this.getCurrentTab())?.id !== activeTab.id) {
+      return;
+    }
+
+    const sourceFrame = context.comms?.sourceFrame
+      ?? (context.comms?.sender?.tab?.id !== undefined && context.comms.sender.frameId !== undefined
+        ? {
+          tabId: context.comms.sender.tab.id,
+          frameId: context.comms.sender.frameId
+        }
+        : undefined);
 
     this.eventBus.send(
       'set-current-site',
@@ -325,14 +348,18 @@ export default class UWServer {
       },
       {
         comms: {
-          forwardTo: 'popup'
-        }
+          forwardTo: sourceFrame ? 'contentScript' : requestCameFromPopup ? 'popup' : 'active'
+        },
+        ...(sourceFrame ? {
+          tab: sourceFrame.tabId,
+          frame: sourceFrame.frameId
+        } : {})
       }
     )
   }
 
   async getCurrentTab() {
-    return (await chrome.tabs.query({active: true, currentWindow: true}))[0];
+    return (await chrome.tabs.query({active: true, lastFocusedWindow: true}))[0];
   }
 
 
@@ -369,11 +396,7 @@ export default class UWServer {
    * Returns currently controlled video tab.
    */
   private _lastVideoTabData: any | undefined;
-  async getVideoTab() {
-    // friendly reminder: if current tab doesn't have a video,
-    // there won't be anything in this.videoTabs[this.currentTabId]
-
-    const ctab = await this.getCurrentTab();
+  async getVideoTab(ctab: chrome.tabs.Tab) {
 
     if (!ctab || !ctab.id) {
       return {
@@ -383,7 +406,7 @@ export default class UWServer {
       }
     }
 
-    const hostnames = await this.comms.listUniqueFrameHosts();
+    const hostnames = this.comms.listUniqueFrameHosts(ctab.id);
 
     // No video has been registered for this tab (e.g. reddit front page, or a browser-internal page).
     // We still want the popup to work for regular pages, so we build the site info from the tab URL
@@ -448,31 +471,4 @@ export default class UWServer {
     return this._lastVideoTabData;
   }
 
-  async getCurrentTabHostname() {
-    const activeTab = await this.activeTab;
-
-    if (!activeTab || activeTab.length < 1) {
-      return null;
-    }
-
-    const url = activeTab[0].url;
-
-    if (!url) {
-      console.log('no URL for active tab:', activeTab[0].url);
-    }
-
-    var hostname;
-
-    if (url.indexOf("://") > -1) {    //find & remove protocol (http, ftp, etc.) and get hostname
-      hostname = url.split('/')[2];
-    }
-    else {
-      hostname = url.split('/')[0];
-    }
-
-    hostname = hostname.split(':')[0];   //find & remove port number
-    hostname = hostname.split('?')[0];   //find & remove "?"
-
-    return hostname;
-  }
 }

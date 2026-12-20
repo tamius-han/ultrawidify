@@ -418,6 +418,9 @@ export default defineComponent({
       this.setInitialPath(newVal);
     },
     'site': function (newVal) {
+      if (newVal.host) {
+        this.updateSite(newVal.host) ;
+      }
       this.updateSite(newVal);
     }
   },

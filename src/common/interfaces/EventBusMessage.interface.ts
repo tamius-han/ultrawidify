@@ -19,9 +19,9 @@ export interface EventBusContext {
   origin?: CommsOrigin;
   frameUrl?: string;
 
-  // tab?: number;
-  // frame?: number;
-  // port?: string;
+  tab?: number;
+  frame?: number | '__playing' | '__all';
+  port?: string;
 
   visitedBusses?: string[];
   commandId?: string;

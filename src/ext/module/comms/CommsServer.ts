@@ -150,13 +150,8 @@ class CommsServer {
    * This includes both hostname of the tab, as well as of all iframes embedded in it.
    * @returns
    */
-  async listUniqueFrameHosts() {
-    const aTab = await this.activeTab;
-    if (aTab?.id === undefined) {
-      return [];
-    }
-
-    const tabPorts = this.ports.get(aTab.id);
+  listUniqueFrameHosts(tabId: number) {
+    const tabPorts = this.ports.get(tabId);
     if (!tabPorts) {
       return [];
     }
@@ -209,6 +204,9 @@ class CommsServer {
     forwardToContentScript:
     {
       if (context?.origin !== CommsOrigin.ContentScript) {
+        if (context?.comms?.forwardTo === 'popup') {
+          break forwardToContentScript;
+        }
         if (context?.comms?.forwardTo === 'all') {
           this.sendToAll(message);
           break forwardToContentScript;
@@ -394,6 +392,10 @@ class CommsServer {
     await this.server.ready;
     this.logger.info('processMessage_nonpersistent', `                   ==> Received message in background script!`, message, sender);
 
+    const sourceFrame = sender.tab?.id !== undefined && sender.frameId !== undefined
+      ? {tabId: sender.tab.id, frameId: sender.frameId}
+      : undefined;
+
     this.eventBus.send(
       message.command,
       message.config,
@@ -401,9 +403,10 @@ class CommsServer {
         ...message.context,
         comms: {
           ...message.context?.comms,
-          sender
+          sender,
+          sourceFrame
         },
-        origin: CommsOrigin.Server
+        origin: sender.tab ? CommsOrigin.ContentScript : CommsOrigin.Server
       }
     );
   }

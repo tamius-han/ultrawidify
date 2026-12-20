@@ -192,6 +192,12 @@ export default class EventBus {
       && (  // ensure each message only enters commsServer once!
         this.commsOrigin === context.origin         // if these two differ, we already sent that message through Comms once,
         || this.commsOrigin === CommsOrigin.Server  // CommsServer needs to forward everything, otherwise messages stop on
+        || (
+          command === 'get-current-site'
+          && this.commsOrigin === CommsOrigin.ContentScript
+          && context.origin === CommsOrigin.Ui
+          && !context.borderCrossings?.commsServer
+        )
       )
     ) {
       try {
