@@ -183,7 +183,7 @@ class Settings {
       }
     }
 
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       if (+aa[i] !== +bb[i]) {
         return +aa[i] > +bb[i];
       }
