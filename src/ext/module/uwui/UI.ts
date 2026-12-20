@@ -481,7 +481,7 @@ class UI {
           },
           {
             label: 'Cropping issues?',
-            action: () => this.createSettingsWindow('ui-settings'),
+            action: () => this.createSettingsWindow('window.player-element-settings'),
           },
           {
             label: 'Report a problem',
