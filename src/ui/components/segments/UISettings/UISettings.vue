@@ -20,11 +20,8 @@
                 v-model="settings.active.ui.inPlayer.activation"
                 @change="saveSettings()"
               >
-                <option value="none">
-                  Never activate UI with mouse movement alone
-                </option>
                 <option value="player">
-                  When mouse moves over player, always
+                  When mouse moves anywhere over player
                 </option>
                 <option value="distance">
                   (experimental) When mouse is close to the menu activator
@@ -34,6 +31,7 @@
                 </option> -->
               </select>
             </div>
+            <div class="hint">This options only take effect if <i>Enable in-player UI</i> option is turned on.</div>
           </div>
 
           <div class="field">
