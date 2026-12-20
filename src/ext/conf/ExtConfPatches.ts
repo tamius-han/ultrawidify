@@ -195,7 +195,7 @@ const ExtensionConfPatch = Object.freeze([
         comment: 'Zoom for 18:9 aspect ratio (1:2)',
         arguments: {
           type: AspectRatioType.Fixed,
-          ratio: 1.78
+          ratio: 2
         },
         shortcut: {
           key: 's',
@@ -949,6 +949,15 @@ const ExtensionConfPatch = Object.freeze([
         }
       }
 
+      for (const ratio of userOptions.commands?.crop ?? [] as CommandInterface[]) {
+        // should be illegal btw
+        if (!ratio.arguments) {
+          continue;
+        }
+        if (ratio.label === '18:9' && ratio.arguments.ratio !== 2) {
+          ratio.arguments.ratio = 2;
+        }
+      }
     }
   }
 

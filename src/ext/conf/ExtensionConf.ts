@@ -788,7 +788,7 @@ export function generateCommands() {
     comment: 'Crop for 18:9 aspect ratio (1:2)',
     arguments: {
       type: AspectRatioType.Fixed,
-      ratio: 1.78
+      ratio: 2
     },
   }, {
     action: 'set-ar',
