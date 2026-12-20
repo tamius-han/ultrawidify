@@ -69,13 +69,12 @@
     </template>
 
     <template v-else>
-      <div class="text text-sm text-stone-500">
+      <div class="text text-sm text-stone-400">
         <p>If your video is not aligned correctly, video player was not detected correctly.</p>
-        <p>You need to help by selecting the video player. Hover over boxes below. This will highlight part of the screen.</p>
-        <p>Select the first box that highlights the video player on the page.</p>
-
-        <div class="flex flex-row justify-between">
-          <a @click="tutorialStep = 1">Click here for more details.</a>
+        <p>Hover across the elements on the list below until you find something that covers the video player on the page.</p>
+        <p>Ultrawidify's current guess for what's the video player on this page is <span class="mx-1 px-1 border-1 border-[#fa6] text-[#fa6]/80">outlined in orange</span>.</p>
+        <div class="flex flex-row justify-between mb-2">
+          <a @click="tutorialStep = 1" class="bold">Usage tutorial</a>
           <a @click="resetSettings()">Reset settings</a>
         </div>
       </div>
@@ -103,8 +102,8 @@
             '!pointer-events-none opacity-50': ['html', 'body', 'video'].includes(element.tagName.toLowerCase()),
           }"
 
-          @mouseover="markElement(element.index, true)"
-          @mouseleave="markElement(element.index, false)"
+          @mouseover="markElement('hover', element.index, true)"
+          @mouseleave="markElement('hover', element.index, false, element.heuristics?.activePlayer)"
           @click="setPlayer(element, element.index)"
         >
           <div
@@ -168,17 +167,17 @@ export default defineComponent({
   },
   data() {
     return {
-      elementStack: [],
+      elementStack: [] as Array<{index: number, heuristics?: Record<string, boolean>, element: HTMLElement}>,
       elementStacks: {
-        requestId: undefined,
-        stacks: []
+        requestId: undefined as string | undefined,
+        stacks: [] as any[]
       },
-      cssStack: [],
+      cssStack: [] as any[],
       showLegend: false,
       showAdvancedOptions: false,
       tutorialVisible: false,
       tutorialStep: 0,
-      lastTreeId: undefined,
+      lastTreeId: undefined as string | undefined,
     };
   },
   computed: {
@@ -201,7 +200,8 @@ export default defineComponent({
   mounted() {
     this.getPlayerTree();
   },
-  destroyed() {
+  unmounted() {
+    this.eventBus.send('set-mark-element', {clearAllMarks: true});
     this.eventBus.unsubscribeAll(this);
   },
   methods: {
@@ -210,7 +210,7 @@ export default defineComponent({
       this.tutorialStep = 0;
     },
     getPlayerTree() {
-      this.lastTreeId = crypto.randomUUID()
+      this.lastTreeId = crypto.randomUUID();
       this.eventBus.send('get-player-tree', {requestId: this.lastTreeId});
     },
     handleElementStack(configBroadcast) {
@@ -230,12 +230,23 @@ export default defineComponent({
           });
           this.elementStack = stack;
 
+          // mark the currently active player as player by default:
+          const activePlayerIndex = stack.findIndex(el => el.heuristics?.activePlayer);
+          if (activePlayerIndex !== -1) {
+            this.markElement('current-player', activePlayerIndex, true);
+          }
+
           this.$nextTick( () => this.$forceUpdate() );
         }
       }
     },
-    markElement(parentIndex, enable) {
-      this.eventBus.send('set-mark-element', {parentIndex, enable});
+    markElement(role: 'current-player' | 'hover', parentIndex: number, enable: boolean, isActivePlayer?) {
+      this.eventBus.send('set-mark-element', {role, parentIndex, enable});
+
+      // if current player element lost a role other than 'current-player', re-mark it as 'current-player'
+      if (isActivePlayer && !enable && role !== 'current-player') {
+        this.eventBus.send('set-mark-element', {role: 'current-player', parentIndex, enable});
+      }
     },
     async resetSettings() {
       if (!this.siteSettings.raw?.activeDOMConfig) {

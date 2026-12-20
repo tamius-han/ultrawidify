@@ -662,7 +662,8 @@ class UI {
       ...params,
       content: iframe,
       onClose: () => {
-        this.eventBus.cancelIframeForwarding(iframe)
+        this.eventBus.send('set-mark-element', {clearAllMarks: true});
+        this.eventBus.cancelIframeForwarding(iframe);
       }
     });
 

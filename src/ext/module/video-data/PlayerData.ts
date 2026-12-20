@@ -30,9 +30,14 @@ interface ElementData {
 
   width?: number;
   height?: number;
-  heuristics?: any;
+  heuristics: any;
   index?: number,
   autoScore?: number;
+}
+
+interface MarkedElement {
+  element: HTMLElement,
+  parentIndex: number
 }
 
 type ElementStack = ElementData[];
@@ -104,6 +109,13 @@ class PlayerData {
 
   private trackChangesTimeout: any;
   private markedElement: HTMLElement;
+
+  private markedElements: {
+    'current-player'?: MarkedElement,
+    'hover'?: MarkedElement
+  } = {};
+  private markedElementsCssInitialized: boolean = false;
+
   private markedElementIndex: number | undefined;
 
   private ui: UI;
@@ -128,7 +140,7 @@ class PlayerData {
         });
       }
     }],
-    'set-mark-element': [{      // NOTE: is this still used?
+    'set-mark-element': [{
       function: (data) => this.markElement(data)
     }],
     'update-player': [{
@@ -598,9 +610,10 @@ class PlayerData {
       tagName: 'video',
       classList: this.videoElement.classList,
       id: this.videoElement.id,
+      heuristics: {},
     }];
 
-    let element = this.videoElement.parentNode as HTMLElement;
+    let element = this.videoElement.parentNode as HTMLElement | null;
 
     // first pass to generate the element stack and translate it into array
     let i = 1;
@@ -682,7 +695,7 @@ class PlayerData {
   /**
    * Finds and returns HTML element of the player
    */
-  private getPlayer(options?: {verbose?: boolean}): HTMLElement {
+  private getPlayer(options?: {verbose?: boolean}): HTMLElement | undefined {
     const detectionMode = this.siteSettings.data.currentDOMConfig?.elements?.player?.detectionMode;
 
     const videoWidth = this.videoElement.offsetWidth;
@@ -716,7 +729,7 @@ class PlayerData {
     // we fall back to automatic player detection even if detectionMode is
     // not set to auto.
     if (detectionMode === PlayerDetectionMode.Auto || !playerCandidate) {
-      const playerCandidate = this.getPlayerAuto(elementStack, videoWidth, videoHeight);
+      playerCandidate = this.getPlayerAuto(elementStack, videoWidth, videoHeight);
       if (playerCandidate !== null) {
         playerCandidate.heuristics['activePlayer'] = true;
         return playerCandidate.element;
@@ -762,7 +775,7 @@ class PlayerData {
    * @param videoHeight
    * @returns
    */
-  private getPlayerAuto(elementStack: ElementStack, videoWidth, videoHeight, options?: {listOnly?: boolean}) {
+  private getPlayerAuto(elementStack: ElementStack, videoWidth: number, videoHeight: number, options?: {listOnly?: boolean}) {
     let penaltyMultiplier = 2;
     const sizePenaltyMultiplier = 0.1;
     const perLevelScorePenalty = 10;
@@ -974,43 +987,85 @@ class PlayerData {
     );
   }
 
-  private markElement(data: {parentIndex: number, enable: boolean}) {
-    if (data.enable === false) {
-      this.markedElement.remove();
-      this.elementStack[this.markedElementIndex]?.element.classList.remove('uw-mark-element');
-      this.markedElementIndex = undefined;
+  private markElement(data: {parentIndex: number, enable: boolean, role: 'current-player' | 'hover', clearAllMarks: boolean}) {
+
+    const removeRole = (role) => {
+      if (this.markedElements[role]) {
+        this.elementStack[this.markedElements[role].parentIndex]?.element.classList.remove('uw-mark-element');
+        this.elementStack[this.markedElements[role].parentIndex]?.element.classList.remove(`uw-mark-element_${role}`);
+        this.markedElements[role].element.remove();
+        delete this.markedElements[role];
+      }
+    }
+
+    if (data.clearAllMarks) {
+      for (const role in this.markedElements) {
+        removeRole(role);
+      }
       return;
     }
 
-    if (this.markedElement) {
-      this.markedElement.remove();
+    const role = data.role;
+
+    // Unmark all marks associated with parent role
+    if (this.markedElements[role]) {
+      removeRole(role);
+
+      if (data.enable === false) {
+        return;
+      }
     }
 
-    if (this.markedElementIndex !== undefined) {
-      this.elementStack[this.markedElementIndex]?.element.classList.remove('uw-mark-element');
-    } else {
+    // remove all marks at the specified parent index
+    for (const role in this.markedElements) {
+      if (this.markedElements[role].parentIndex === data.parentIndex) {
+        removeRole(role);
+      }
+    }
+
+    if (!this.markedElementsCssInitialized) {
       this.eventBus.send(
         'inject-css',
         {
           cssString: `
             .uw-mark-element {
-              border: 5px solid #fa6 !important;
+
+              border: 5px solid !important;
               box-sizing: border-box !important;
-              filter:
-                sepia(1)
-                saturate(5)
-                hue-rotate(-20deg)
-                brightness(1.15);
+
+              &.uw-mark-element_current-player {
+                border-color: #fa6 !important;
+                // filter:
+                //   sepia(1)
+                //   saturate(5)
+                //   hue-rotate(-20deg)
+                //   brightness(1.15);
+              }
+              &.uw-mark-element_hover {
+                border-color: #77f !important;
+              }
             }
           `
         }
       );
+      this.markedElementsCssInitialized = true;
     }
 
-    this.markedElementIndex = data.parentIndex;
-    this.elementStack[this.markedElementIndex]?.element.classList.add('uw-mark-element');
+    // actually mark the element
+    this.elementStack[data.parentIndex]?.element.classList.add('uw-mark-element', `uw-mark-element_${role}`);
 
     const elementBB = this.elementStack[data.parentIndex].element.getBoundingClientRect();
+
+    const roleStyleMapping = {
+      'current-player': {
+        borderColor: '#fa6',
+        backgroundColor: 'rgba(255, 128, 64, 0.25)'
+      },
+      'hover': {
+        borderColor: '#77f',
+        backgroundColor: 'rgba(119, 119, 255, 0.25)'
+      }
+    }
 
     const div = document.createElement('div');
     div.style.position = 'fixed';
@@ -1019,17 +1074,18 @@ class PlayerData {
     div.style.width = `${elementBB.width}px`;
     div.style.height = `${elementBB.height}px`;
     div.style.zIndex = '100';
-    div.style.border = '5px dashed #fa6';
+    div.style.border = `5px dashed`;
+    div.style.borderColor = roleStyleMapping[role].borderColor;
     div.style.pointerEvents = 'none';
     div.style.boxSizing = 'border-box';
-    div.style.backgroundColor = 'rgba(255, 128, 64, 0.25)';
+    div.style.backgroundColor = roleStyleMapping[role].backgroundColor;
 
     document.body.insertBefore(div, document.body.firstChild);
-    this.markedElement = div;
 
-
-    // this.elementStack[data.parentIndex].element.style.outline = data.enable ? '5px dashed #fa6' : null;
-    // this.elementStack[data.parentIndex].element.style.filter = data.enable ? 'sepia(1) brightness(2) contrast(0.5)' : null;
+    this.markedElements[role] = {
+      parentIndex: data.parentIndex,
+      element: div
+    }
   }
 
   forceRefreshPlayerElement() {
