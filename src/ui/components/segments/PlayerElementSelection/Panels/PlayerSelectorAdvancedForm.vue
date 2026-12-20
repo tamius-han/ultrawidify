@@ -100,8 +100,8 @@
   </div>
 
   <div class="w-full flex flex-row gap-2 justify-end">
-    <button @click="openSaveAsDialog()">Save as</button>
-    <button :disabled="!siteSettings.raw.DOMConfig?.[DOMConfigName] || DOMConfigName?.startsWith('@')">Save</button>
+    <button @click="openSaveAsDialog()">Save as new preset</button>
+    <button v-if="siteSettings.raw.DOMConfig?.[DOMConfigName] && DOMConfigName?.startsWith('@')">Update preset</button>
     <button v-if="role === 'popup'" @click="closeForm()">Close</button>
   </div>
 
