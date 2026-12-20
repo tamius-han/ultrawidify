@@ -411,14 +411,19 @@ export default({
       this.saveAsDialog = {
         visible: true,
         data: {
-          name: this.DOMConfigName.replaceAll('@', '').trim(),
+          name: this.DOMConfigName.startsWith('@') ? 'custom' : this.DOMConfigName,
         }
       }
     },
     async finishSaveAs() {
-      this.DOMConfigName = this.saveAsDialog.data.name;
+      await this.siteSettings.ensureSettings();
+
+      this.DOMConfigName = this.saveAsDialog.data!.name;
+      this.DOMConfigData.type = SiteSupportLevel.UserModified;
+
       this.siteSettings.raw.DOMConfig[this.DOMConfigName] = this.DOMConfigData;
       this.siteSettings.raw.activeDOMConfig = this.DOMConfigName;
+
       this.saveAsDialog = {visible: false};
       await this.settings.save();
     },
