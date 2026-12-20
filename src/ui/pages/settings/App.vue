@@ -285,6 +285,7 @@ export default defineComponent({
           logAggregator: this.logAggregator,
           onSettingsChanged: () => this.updateConfig()
         });
+        await this.settings.init();
 
         if (this.defaultTab) {
           this.selectedTab = this.defaultTab;
