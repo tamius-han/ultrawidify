@@ -920,6 +920,36 @@ const ExtensionConfPatch = Object.freeze([
         userOptions.aard.stability.confirmationStrategy = ArConfirmationStrategy.ConsecutiveScans;
       }
     }
+  }, {
+    forVersion: '7.2.4',
+    updateFn: (userOptions: SettingsInterface, defaultOptions, logger?) => {
+      userOptions.sites['@empty'] = defaultOptions.sites['@empty'];
+
+      for (const sid in userOptions.sites) {
+        const site = userOptions.sites[sid];
+
+        if (sid.startsWith('@')) {
+          continue;
+        }
+        if (!site.DOMConfig) {
+          site.DOMConfig = _cp((defaultOptions.sites['@empty'].DOMConfig!));
+          site.activeDOMConfig = '@auto';
+          continue;
+        }
+
+        for (const configName in site.DOMConfig) {
+          if (!site.DOMConfig[configName].elements) {
+            site.DOMConfig[configName].elements = _cp(defaultOptions.sites['@empty'].DOMConfig![configName].elements);
+            continue;
+          }
+          if (!site.DOMConfig[configName].elements.player) {
+            site.DOMConfig[configName].elements.player = _cp(defaultOptions.sites['@empty'].DOMConfig![configName].elements.player);
+            continue;
+          }
+        }
+      }
+
+    }
   }
 
 ]);

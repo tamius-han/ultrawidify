@@ -336,9 +336,9 @@ const ExtensionConf: SettingsInterface = {
 
       persistCSA: CropModePersistence.Default,
 
-      activeDOMConfig: '@empty',
+      activeDOMConfig: '@auto',
       DOMConfig: {
-        '@empty': {
+        '@auto': {
           type: SiteSupportLevel.UserDefined,
           elements: {
             player: {
@@ -347,12 +347,6 @@ const ExtensionConf: SettingsInterface = {
               // ancestorIndex: 1,
               // querySelectors: '',
             },
-            video: {
-              detectionMode: PlayerDetectionMode.Auto,
-              allowAutoFallback: true,
-              // ancestorIndex: 1,
-              // querySelectors: '',
-            }
           },
         }
       }

@@ -293,7 +293,6 @@ interface SettingsInterface {
       enabled: boolean
     },
     mousePanReverseMouse: boolean,
-    defaultAr?: any
   },
 
   resizer: {
@@ -369,7 +368,7 @@ interface SettingsInterface {
   //
   sites: {
     [x: string]: SiteSettingsInterface,
-  }
+  },
   lastEnableSitesPreset: 'all' | 'official' | 'community' | 'none' | 'custom';
 }
 
@@ -404,13 +403,13 @@ export interface SiteSettingsInterface {
   stretchModePersistence?: CropModePersistence;
   alignmentPersistence?: CropModePersistence;
 
-  playerAutoConfig?: PlayerAutoConfigInterface;
 
-  activeDOMConfig?: string;
-  DOMConfig?: { [x: string]: SiteDOMSettingsInterface };
+  activeDOMConfig: string;
+  DOMConfig: { [x: string]: SiteDOMSettingsInterface };
 
   // the following script are for extension caching and shouldn't be saved.
   // if they _are_ saved, they will be overwritten
+  playerAutoConfig?: PlayerAutoConfigInterface;
   currentDOMConfig?: SiteDOMSettingsInterface;
 
   // the following fields are for use with extension update script
@@ -425,9 +424,8 @@ export interface PlayerAutoConfigInterface {
 
 export interface SiteDOMSettingsInterface {
   type: SiteSupportLevel; // 'official' | 'community' | 'user-defined' | 'modified' | undefined;
-  elements?: {
-    player?: PlayerDOMSettingsInterface,
-    video?: PlayerDOMSettingsInterface,
+  elements: {
+    player: PlayerDOMSettingsInterface,
   };
   customCss?: string;
   periodicallyRefreshPlayerElement?: boolean;

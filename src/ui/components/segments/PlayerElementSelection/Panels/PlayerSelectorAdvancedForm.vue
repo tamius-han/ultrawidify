@@ -83,52 +83,6 @@
       </template>
       <!-- #endregion -->
 
-      <!-- #region video element detection -->
-      <div class="field">
-        <div class="label">Video detection:</div>
-        <div class="select">
-          <select v-model="DOMConfigData.elements.video.detectionMode">
-            <option :value="PlayerDetectionMode.Auto">Automatic</option>
-            <option :value="PlayerDetectionMode.QuerySelectors">Query selectors</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Player container offset / ancestor index field, not valid in video element selection -->
-      <template v-if="DOMConfigData.elements.video.detectionMode === PlayerDetectionMode.AncestorIndex">
-        <div class="field">
-          <div class="label">Yo, that 'video detection' mode is straight up illegal. Change it to something else.</div>
-        </div>
-      </template>
-
-      <!-- Query selectors field -->
-      <template v-if="DOMConfigData.elements.video.detectionMode === PlayerDetectionMode.QuerySelectors">
-        <div class="field">
-          <div class="label">Query selectors:</div>
-          <div class="input">
-            <input v-model="DOMConfigData.elements.video.querySelectors" />
-          </div>
-        </div>
-        <div class="hint">
-          You should be at least somewhat proficient with CSS in order to use this option. If you need to provide more
-          than one query selector, use commas to separate them.
-        </div>
-      </template>
-
-      <!-- Use auto-selection for fallback -->
-      <template v-if="DOMConfigData.elements.video.detectionMode !== PlayerDetectionMode.Auto">
-        <div class="field">
-          <div class="label">Use automatic detection for fallback</div>
-          <div class="checkbox">
-            <input type="checkbox" v-model="DOMConfigData.elements.video.allowAutoFallback" />
-          </div>
-        </div>
-        <div class="hint">
-          If no valid video is found by following these settings, use automatic player detection as a fallback.
-          You should probably keep this option on.
-        </div>
-      </template>
-
       <div class="field">
         <div class="label">Additional CSS for the page:</div>
         <div class="input">
@@ -326,13 +280,13 @@ export default({
       PlayerDetectionMode,
       SiteSupportLevel,
       loaded: false,
-      DOMConfigData: undefined as any,
-      DOMConfigName: undefined as any,
+      DOMConfigData: undefined as any as SiteDOMSettingsInterface,
+      DOMConfigName: undefined as any as string,
       selectSnapshotDialog: {visible: false},
       copyPasteDialog: {visible: false},
       finishImportDialog: {visible: false},
       exportDialog: {visible: false, data: {exportType: 'current'}},
-      saveAsDialog: {visible: false}
+      saveAsDialog: {visible: false} as {visible: boolean, data?: {name: string}},
     }
   },
   watch: {
@@ -347,24 +301,13 @@ export default({
   },
   methods: {
     loadSiteSettings(siteSettings: SiteSettings, configKey = siteSettings.data.activeDOMConfig) {
-      let DOMConfigData;
-      if (siteSettings.data.DOMConfig) {
-        DOMConfigData = siteSettings.data.DOMConfig[configKey];
+      if (configKey && siteSettings.data.DOMConfig) {
+        this.DOMConfigData = siteSettings.data.DOMConfig[configKey];
         this.DOMConfigName = configKey;
-
-        if (!DOMConfigData.elements) {
-          DOMConfigData.elements =  _cp(siteSettings.blankSettings.DOMConfig['@empty']);
-        }
-        if (!DOMConfigData.elements.player) {
-          DOMConfigData.elements.player = _cp(siteSettings.blankSettings.DOMConfig['@empty'].elements.player);
-        }
-        if (!DOMConfigData.elements.video) {
-          DOMConfigData.elements.video = _cp(siteSettings.blankSettings.DOMConfig['@empty'].elements.video);
-        }
       } else {
-        DOMConfigData = _cp(siteSettings.blankSettings.DOMConfig['@empty'])
+        this.DOMConfigData = _cp((siteSettings.blankSettings.DOMConfig!)['@auto']);
+        this.DOMConfigName = '@auto';
       }
-      this.DOMConfigData = DOMConfigData;
 
       this.loaded = true;
     },
@@ -379,7 +322,7 @@ export default({
     selectConfig(key: string) {
       this.loadSiteSettings(this.siteSettings, key);
       this.siteSettings.set('activeDOMConfig', key);
-      this.selectSnapshotDialog = false;
+      this.selectSnapshotDialog = {visible: false};
     },
 
     openCopyPasteDialog() {
