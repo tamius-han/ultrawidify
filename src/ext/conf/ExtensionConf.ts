@@ -236,6 +236,19 @@ const ExtensionConf: SettingsInterface = {
   },
   commands: generateCommands(),
   mouseOptions: {
+    panning: {
+      activation: undefined,
+      invertDirection: false
+    },
+    alignment: {
+      activation: undefined
+    },
+    zoom: {
+      activation: undefined,
+      invertDirection: false,
+      sensitivity: 1
+    },
+
     shiftPan: true,
     ctrlPan: false,
     shiftZoom: false,

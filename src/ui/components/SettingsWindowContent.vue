@@ -160,15 +160,6 @@
             :settings="settings"
           ></OtherSiteSettings>
 
-<!--
-          <PlayerElementSettings
-            v-if="selectedTab === 'settings.player-element-settings'"
-            :settings="settings"
-            :eventBus="eventBus"
-          >
-          </PlayerElementSettings>
- -->
-
           <template v-if="selectedTab === 'window.player-element-advanced-settings'">
             <PlayerSelectorAdvancedForm
               v-if="settings && siteSettings"
@@ -211,6 +202,12 @@
             :settings="settings"
             :eventBus="eventBus"
           ></KeyboardShortcutSettings>
+
+          <MouseSettings
+            v-if="selectedTab === 'mouseSettings'"
+            :settings="settings"
+            :eventBus="eventBus"
+          ></MouseSettings>
 
           <AfterUpdate
             v-if="selectedTab === 'updated'"
@@ -303,7 +300,13 @@ const AVAILABLE_TABS = {
   },
   'autodetectionSettings': {id: 'autodetectionSettings', label: 'Autodetection options', icon: 'auto-fix'},
   'ui-settings': {id: 'ui-settings', label: 'UI settings', icon: 'movie-cog-outline' },
-  'keyboardShortcuts': {id: 'keyboardShortcuts', label: 'Keyboard & mouse', icon: 'keyboard-outline' },
+  'keyboardShortcuts': {
+    id: 'keyboardShortcuts', label: 'Control options', icon: 'keyboard-outline',
+    children: [
+      { id: 'keyboardShortcuts', label: 'Keyboard shortcuts' },
+      { id: 'mouseSettings', label: 'Mouse options' },
+    ]
+  },
   'settings.player-element-settings': {id: 'settings.player-element-settings', label: 'Player detection', icon: 'television-play'},
 
   'installed': { id: 'installed', label: 'Install completed', icon: 'monitor-arrow-down-variant'},
@@ -322,6 +325,7 @@ const TAB_LOADOUT = {
     'autodetectionSettings',
     'ui-settings',
     'keyboardShortcuts',
+    'mouseSettings',
     'changelog',
     'about',
     'import-export-settings',
@@ -333,6 +337,7 @@ const TAB_LOADOUT = {
     'autodetectionSettings',
     'ui-settings',
     'keyboardShortcuts',
+    'mouseSettings',
     'changelog',
     'about',
     'import-export-settings',
@@ -372,7 +377,8 @@ export default defineComponent({
     PlayerSelectorAdvancedForm: defineAsyncComponent(() => import('@components/segments/PlayerElementSelection/Panels/PlayerSelectorAdvancedForm.vue')),
     PlayerSelectorSimple: defineAsyncComponent(() => import('@components/segments/PlayerElementSelection/Panels/PlayerSelectorSimple.vue')),
     AutodetectionSettings: defineAsyncComponent(() => import('@components/segments/AutodetectionSettings/AutodetectionSettings.vue')),
-    KeyboardShortcutSettings: defineAsyncComponent(() => import('@components/segments/KeyboardShortcuts/KeyboardShortcutSettings.vue')),
+    KeyboardShortcutSettings: defineAsyncComponent(() => import('@components/segments/ControlOptions/KeyboardShortcuts/KeyboardShortcutSettings.vue')),
+    MouseSettings: defineAsyncComponent(() => import('@components/segments/ControlOptions/MouseSettings/MouseSettings.vue')),
     UISettings: defineAsyncComponent(() => import('@components/segments/UISettings/UISettings.vue')),
     SiteExtensionSettings: defineAsyncComponent(() => import('@components/segments/ExtensionSettings/Panels/SiteExtensionSettings.vue')),
     FrameSiteSettings: defineAsyncComponent(() => import('@components/segments/ExtensionSettings/Panels/FrameSiteSettings.vue')),

@@ -31,10 +31,25 @@
                 </option> -->
               </select>
             </div>
-            <div class="hint">This options only take effect if <i>Enable in-player UI</i> option is turned on.</div>
           </div>
+          <div class="hint">This options only take effect if <i>Enable in-player UI</i> option is turned on.</div>
+
 
           <div class="field">
+            <div class="label">
+              Also show when moving mouse and holding:
+            </div>
+            <div class="flex flex-input select">
+              <ModifierSelector
+                :showCtrlKey="false"
+                :selectedModifiers="settings.active.ui.inPlayer.activateWithKey"
+                @update:selectedModifiers="updatePlayerUIActivator($event)"
+              >
+              </ModifierSelector>
+            </div>
+          </div>
+
+          <!-- <div class="field">
             <div class="label">
               <input type="checkbox"
                 v-model="settings.active.ui.inPlayer.activateWithCtrl"
@@ -42,9 +57,9 @@
               >
             </div>
             <div class="text-left">
-              Also show on CTRL + mouse move
+              Also show when moving mouse and holding
             </div>
-          </div>
+          </div> -->
 
           <div v-show="settings.active.ui.inPlayer.activation === 'distance'" class="field">
             <div class="label">
@@ -167,7 +182,7 @@
             </div>
           </div>
 
-          <div class="field">
+          <!-- <div class="field">
             <div class="label">
               Do not show in-player UI when video player is narrower than
             </div>
@@ -215,7 +230,7 @@
               >
               <div class="unit">% of screen</div>
             </div>
-          </div>
+          </div> -->
         </div>
       </div>
 
@@ -268,6 +283,14 @@ export default defineComponent({
       //                  |               |            |   remove non-numeric characters
       //                  |               |            |           |
       return value.replaceAll(',', '.').split('.', 2).join('.').replace(/[^0-9.]/g, '');
+    },
+    updatePlayerUIActivator(value: string[]) {
+      if (value?.length === 0) {
+        this.settings.active.ui.inPlayer.activateWithKey = undefined;
+      } else {
+        this.settings.active.ui.inPlayer.activateWithKey = value;
+      }
+      this.settings.saveWithoutReload();
     },
     optionalToFixed(v, n) {
       if ((`${v}`.split('.')[1]?.length ?? 0) > n) {

@@ -332,15 +332,16 @@ class PlayerData {
       !this.siteSettings.canRunExtension(this.environment)
       || (!this.siteSettings.canRunUI(this.environment) && !uiSettings.activateWithCtrl)
       || (uiSettings.activation === 'none' && !uiSettings.activateWithCtrl)
-      || !playerDimensions
-      || typeof playerDimensions.width !== 'number'
-      || typeof playerDimensions.height !== 'number'
+      // || !playerDimensions
+      // || typeof playerDimensions.width !== 'number'
+      // || typeof playerDimensions.height !== 'number'
     ) {
       return false;
     }
 
-    return playerDimensions.width >= window.innerWidth * uiSettings.minEnabledWidth
-      && playerDimensions.height >= window.innerHeight * uiSettings.minEnabledHeight;
+    return true;
+    // return playerDimensions.width >= window.innerWidth * uiSettings.minEnabledWidth
+    //   && playerDimensions.height >= window.innerHeight * uiSettings.minEnabledHeight;
   }
 
   isSiteEnabledForInPlayerUI(): boolean {

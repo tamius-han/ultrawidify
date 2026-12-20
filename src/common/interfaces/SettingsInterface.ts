@@ -230,6 +230,8 @@ export interface InPlayerUIOptions  {
   minEnabledHeight: number,                // don't show UI if player is narrower than % of screen height
   activation: 'player' | 'trigger-zone' | 'distance' | 'none',   // what needs to be hovered in order for UI to be visible
   activateWithCtrl: boolean,
+  activateWithKey: string[],
+  computedActivateWithKey: string,
   activationDistance: number,
   activationDistanceUnits: '%' | 'px',
   activatorPadding: {x: number, y: number}
@@ -288,19 +290,13 @@ interface SettingsInterface {
     announceDebounce: number     // we wait this long before announcing new zoom
   },
 
-  miscSettings: {
-    mousePan: {
-      enabled: boolean
-    },
-    mousePanReverseMouse: boolean,
-  },
-
   resizer: {
     setStyleString: {
       maxRetries: number,
       retryTimeout: number
     }
   },
+
   pageInfo: {
     timeouts: {
       urlCheck: number,
@@ -329,12 +325,28 @@ interface SettingsInterface {
     internal: CommandInterface[],
   },
   mouseOptions: {
-    shiftPan: boolean,
-    ctrlPan: boolean,
-    shiftZoom: boolean,
-    invertPan: boolean,
-    invertZoom: boolean,
-    zoomSensitivity: number
+    panning: {
+      activation: string[],
+      computedActivation: string,
+      invertDirection: boolean,
+    },
+    alignment: {
+      activation: string[],
+      computedActivation: string
+    },
+    zoom: {
+      activation: string[],
+      computedActivation: string,
+      invertDirection: boolean,
+      sensitivity: number,
+    }
+
+    // shiftPan: boolean,
+    // ctrlPan: boolean,
+    // shiftZoom: boolean,
+    // invertPan: boolean,
+    // invertZoom: boolean,
+    // zoomSensitivity: number
   },
   whatsNewChecked: boolean,
   newFeatureTracker: any,

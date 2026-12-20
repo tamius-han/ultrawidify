@@ -1,4 +1,4 @@
-import AspectRatioType from '@src/common/enums/AspectRatioType.enum';
+import { computeMouseModifiers } from '../../../common/utils/computeMouseModifiers';
 import StretchType from '@src/common/enums/StretchType.enum';
 import VideoAlignmentType from '@src/common/enums/VideoAlignmentType.enum';
 import { ArVariant } from '@src/common/interfaces/ArInterface';
@@ -346,12 +346,14 @@ export class ClientMenu {
     this.resizeObserver.observe(anchorEl);
 
     this.onDocumentMouseMove = (e: MouseEvent) => {
+      const computedModifiers = computeMouseModifiers(e);
+
       const now = performance.now();
       this.lastMouseMove = now;
 
       // activateWithCtrl is independent from other options.
       // Depending on user settings, UI can be triggered even if we aren't holding CTRL
-      this.isWithinActivation = this.config.ui.activateWithCtrl && e.ctrlKey;
+      this.isWithinActivation = computedModifiers === this.config.ui.computedActivateWithKey;
 
       if (
         !this.isWithinActivation

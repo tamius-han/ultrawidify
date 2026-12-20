@@ -463,10 +463,6 @@ const ExtensionConfPatch = Object.freeze([
               detectionMode: PlayerDetectionMode.Auto,
               allowAutoFallback: true,
             },
-            video: {
-              detectionMode: PlayerDetectionMode.Auto,
-              allowAutoFallback: true,
-            }
           },
         }
       };
@@ -921,46 +917,96 @@ const ExtensionConfPatch = Object.freeze([
       }
     }
   }, {
-    forVersion: '7.2.4',
+    forVersion: '7.2.3.4',
     updateFn: (userOptions: SettingsInterface, defaultOptions, logger?) => {
-      userOptions.sites['@empty'] = defaultOptions.sites['@empty'];
+      try {
+        userOptions.sites['@empty'] = defaultOptions.sites['@empty'];
 
-      for (const sid in userOptions.sites) {
-        const site = userOptions.sites[sid];
+        console.log('——— migrating sites:')
 
-        if (sid.startsWith('@')) {
-          continue;
-        }
-        if (!site.DOMConfig) {
-          site.DOMConfig = _cp((defaultOptions.sites['@empty'].DOMConfig!));
-          site.activeDOMConfig = '@auto';
-          continue;
-        }
+        for (const sid in userOptions.sites) {
+          const site = userOptions.sites[sid];
 
-        for (const configName in site.DOMConfig) {
-          if (!site.DOMConfig[configName].elements) {
-            site.DOMConfig[configName].elements = _cp(defaultOptions.sites['@empty'].DOMConfig![configName].elements);
+          if (sid.startsWith('@')) {
             continue;
           }
-          if (!site.DOMConfig[configName].elements.player) {
-            site.DOMConfig[configName].elements.player = _cp(defaultOptions.sites['@empty'].DOMConfig![configName].elements.player);
+          if (!site.DOMConfig) {
+            site.DOMConfig = _cp((defaultOptions.sites['@empty'].DOMConfig!));
+            site.activeDOMConfig = '@auto';
             continue;
           }
-        }
-      }
 
-      for (const ratio of userOptions.commands?.crop ?? [] as CommandInterface[]) {
-        // should be illegal btw
-        if (!ratio.arguments) {
-          continue;
+          for (const configName in site.DOMConfig) {
+            if (!site.DOMConfig[configName].elements) {
+              site.DOMConfig[configName].elements = _cp(defaultOptions.sites['@empty'].DOMConfig![configName].elements);
+              continue;
+            }
+            if (!site.DOMConfig[configName].elements.player) {
+              site.DOMConfig[configName].elements.player = _cp(defaultOptions.sites['@empty'].DOMConfig![configName].elements.player);
+              continue;
+            }
+          }
         }
-        if (ratio.label === '18:9' && ratio.arguments.ratio !== 2) {
-          ratio.arguments.ratio = 2;
+
+        console.log('——— fixing 18:9 crop')
+
+        for (const ratio of userOptions.commands?.crop ?? [] as CommandInterface[]) {
+          // should be illegal btw
+          if (!ratio.arguments) {
+            continue;
+          }
+          if (ratio.label === '18:9' && ratio.arguments.ratio !== 2) {
+            ratio.arguments.ratio = 2;
+          }
         }
+
+        console.log('——— migrating mouse options');
+
+        const compileActivation = (shift, ctrl) => {
+          let activation = [];
+
+          if (shift) {
+            activation.push('shiftKey');
+          }
+          if (ctrl) {
+            activation.push('ctrlKey');
+          }
+          return activation;
+        }
+
+        const computeActivation = (shift, ctrl) => {
+          return `${shift ? 's' : ''}${ctrl ? 'c' : ''}`;
+        }
+
+        userOptions.mouseOptions.panning = {
+          activation: compileActivation(userOptions.mouseOptions.shiftPan, userOptions.mouseOptions.ctrlPan),
+          invertDirection: userOptions.mouseOptions.invertPan
+        };
+        delete userOptions.mouseOptions.shiftPan;
+        delete userOptions.mouseOptions.ctrlPan;
+        delete userOptions.mouseOptions.invertPan;
+
+        userOptions.mouseOptions.alignment = {
+          activation: [],
+          computedActivation: ''
+        };
+
+        userOptions.mouseOptions.zoom = {
+          activation: compileActivation(userOptions.mouseOptions.shiftZoom, false),
+          computedActivation: computeActivation(userOptions.mouseOptions.shiftZoom, false),
+          invertDirection: userOptions.mouseOptions.invertZoom,
+          sensitivity: userOptions.mouseOptions.zoomSensitivity
+        };
+
+        userOptions.ui.inPlayer.activateWithKey = userOptions.ui.inPlayer.activateWithCtrl ? ['ctrlKey'] : [];
+        userOptions.ui.inPlayer.computedActivateWithKey = userOptions.ui.inPlayer.activateWithCtrl ? 'c' : '';
+
+        delete userOptions.ui.inPlayer.activateWithCtrl;
+      } catch (e) {
+        console.error('Error while migrating extension configuration:', e);
       }
     }
   }
-
 ]);
 
 

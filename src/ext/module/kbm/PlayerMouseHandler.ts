@@ -1,6 +1,4 @@
-import { LogAggregator } from '../logging/LogAggregator';
-import EventBus, { EventBusCommand } from '../EventBus';
-import { ComponentLogger } from '../logging/ComponentLogger';
+import { computeMouseModifiers } from '../../../common/utils/computeMouseModifiers';
 import Settings from '../settings/Settings';
 import { SiteSettings } from '../settings/SiteSettings';
 import KbmBase from './KbmBase';
@@ -97,13 +95,13 @@ export class MouseHandler extends KbmBase {
     // good way to get into CRASH CHROME TAB ANY% (WR)
     const events = [];
     if (
-      this.settings.active.mouseOptions.shiftPan
-      || this.settings.active.mouseOptions.ctrlPan
-      || this.settings.active.ui.inPlayer.activateWithCtrl
+      this.settings.active.mouseOptions.alignment.activation?.length
+      || this.settings.active.mouseOptions.panning.activation?.length
+      || this.settings.active.ui.inPlayer.activateWithKey?.length
     ) {
       events.push('mousemove');
     }
-    if (this.settings.active.mouseOptions.shiftZoom) {
+    if (this.settings.active.mouseOptions.zoom.activation?.length) {
       events.push('wheel');
     }
     this.listenFor = events;
@@ -135,12 +133,14 @@ export class MouseHandler extends KbmBase {
 
   //#region listener setup, teardown, handling
   handleEvent(event: MouseEvent) {
+    const computedModifiers = computeMouseModifiers(event);
+
     switch (event.type) {
       case 'mousemove':
-        this.handleMouseMove(event)
+        this.handleMouseMove(event, computedModifiers)
         break;
       case 'wheel':
-        this.handleMouseZoom(event as WheelEvent)
+        this.handleMouseZoom(event as WheelEvent, computedModifiers)
         break;
     }
   }
@@ -154,37 +154,76 @@ export class MouseHandler extends KbmBase {
     this.removeListener();
   }
 
-  private handleMouseMove(event: MouseEvent) {
-    const both = this.settings.active.mouseOptions.shiftPan && this.settings.active.mouseOptions.ctrlPan;
+  /**
+   * Handles mouse move.
+   * @param event
+   * @param computedModifiers
+   * @returns
+   */
+  private handleMouseMove(event: MouseEvent, computedModifiers: string) {
 
-    if (
-      (both && event.shiftKey && event.ctrlKey)
-      || (
-        !both && (
-          (this.settings.active.mouseOptions.shiftPan && event.shiftKey)
-          || (this.settings.active.mouseOptions.ctrlPan && event.ctrlKey)
-        )
-      )
-    ) {
-      if (!this.playerElement) {
+    switch (computedModifiers) {
+      case this.settings.active.mouseOptions.alignment.computedActivation:
+      case this.settings.active.mouseOptions.panning.computedActivation:
+        if (!this.playerElement) {
+          return;
+        }
+
+        // clientX/clientY are relative to the viewport, not to the player, so we have to
+        // subtract player's position and use player's actual on-screen size.
+        const rect = this.playerElement.getBoundingClientRect();
+        if (!rect.width || !rect.height) {
+          return;
+        }
+
+        let cursorPosition;
+
+        if (computedModifiers === this.settings.active.mouseOptions.panning.computedActivation) {
+          const cursorPosition = {
+            x: VideoAlignmentType.Custom,
+            y: VideoAlignmentType.Custom,
+            xPos: Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1),
+            yPos: Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1),
+          }
+
+          this.sendMove(cursorPosition);
+        } else {
+          const xPos = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1);
+          const yPos = Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1);
+
+          let x, y;
+
+          if (xPos < 1 / 3) {
+            x = VideoAlignmentType.Left;
+          } else if (xPos >= 2 / 3) {
+            x = VideoAlignmentType.Right;
+          } else {
+            x = VideoAlignmentType.Center;
+          }
+
+          if (yPos < 1 / 3) {
+            y = VideoAlignmentType.Top;
+          } else if (yPos >= 2 / 3) {
+            y = VideoAlignmentType.Bottom;
+          } else {
+            y = VideoAlignmentType.Center;
+          }
+
+          cursorPosition = {
+            x,
+            y,
+            xPos,
+            yPos,
+          }
+
+          this.sendMove(cursorPosition);
+        }
         return;
-      }
-
-      // clientX/clientY are relative to the viewport, not to the player, so we have to
-      // subtract player's position and use player's actual on-screen size.
-      const rect = this.playerElement.getBoundingClientRect();
-      if (!rect.width || !rect.height) {
-        return;
-      }
-
-      const cursorPosition = {
-        x: VideoAlignmentType.Custom,
-        y: VideoAlignmentType.Custom,
-        xPos: Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1),
-        yPos: Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1),
-      }
-
-      this.sendMove(cursorPosition);
+        // case this.settings.active.mouseOptions.zoom.computedActivation:
+        //   this.handleMouseZoom(event as WheelEvent);
+        //   return;
+        default:
+          return;
     }
   }
 
@@ -222,17 +261,14 @@ export class MouseHandler extends KbmBase {
     this.eventBus.send('set-alignment', position);
   }
 
-  private handleMouseZoom(event: WheelEvent) {
-    if (!this.playerElement || !this.settings.active.mouseOptions.shiftZoom) {
-      return;
-    }
-    if (!event.shiftKey) {
+  private handleMouseZoom(event: WheelEvent, computedModifiers: string) {
+    if (computedModifiers !== this.settings.active.mouseOptions.zoom.computedActivation) {
       return;
     }
 
     const zoomAmount = (event.deltaY > 0 ? -0.01 : 0.01)
-      * (this.settings.active.mouseOptions.invertZoom ? -1 : 1)
-      * (isNaN(this.settings.active.mouseOptions.zoomSensitivity) ? 1 : this.settings.active.mouseOptions.zoomSensitivity ?? 1);
+      * (this.settings.active.mouseOptions.zoom.invertDirection ? -1 : 1)
+      * (isNaN(this.settings.active.mouseOptions.zoom.sensitivity) ? 1 : this.settings.active.mouseOptions.zoom.sensitivity ?? 1);
 
     this.sendZoom(zoomAmount);
   }
