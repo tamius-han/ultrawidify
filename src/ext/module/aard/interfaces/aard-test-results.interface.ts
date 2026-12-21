@@ -66,6 +66,7 @@ export interface AardTestResults {
     backCandidate: number,
   },
   aspectRatioUncertain: boolean,
+  aspectRatioCorrectionPointless: boolean,
   aspectRatioUpdated: boolean,
 
 
@@ -146,6 +147,7 @@ export function initAardTestResults(settings: AardSettings): AardTestResults {
       backCandidate: 0,
     },
     aspectRatioUncertain: false,
+    aspectRatioCorrectionPointless: false,
     subtitleDetected: false,
     subtitleScan: {
       regions: {

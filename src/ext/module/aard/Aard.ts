@@ -2402,15 +2402,46 @@ export class Aard {
     const isInBounds = ar > this.settings.active.aard.limits.minAr && ar < this.settings.active.aard.limits.maxAr;
     const sameOrientation = this.testResults.activeLetterbox.orientation === this.testResults.letterboxOrientation;
     const letterboxDiff = Math.abs(this.testResults.letterboxSize - this.testResults.activeLetterbox.width);
+    const playerAr = this.videoData.player?.aspectRatio;
+    const videoAr = this.videoData.aspectRatio;
     const previousAr = this.videoData.resizer.lastAr.ratio;
 
-    if (!isInBounds && !options?.forceReset) {
+    if (!options?.forceReset) {
       // do nothing for out of bounds (unless options.forceReset is present
       // if options.forceReset is present, this is no longer our circus and these are no longer our monkeys
-      this.testResults.aspectRatioUncertain = true;
-      this.testResults.aspectRatioUpdated = false;
-      return false;
+      if (!isInBounds) {
+        this.testResults.aspectRatioUncertain = true;
+        this.testResults.aspectRatioUpdated = false;
+        return false;
+      }
+
+      // do nothing if aspect ratio changed in a way that wouldn't affect the current crop _AT ALL_
+      if (
+        playerAr === undefined
+        || (
+          this.arVariant === ArVariant.FitVideo // fillFrame and unconstrained always(-ish) zoom
+          && (
+            (
+              this.testResults.letterboxOrientation === LetterboxOrientation.Pillarbox
+              && this.testResults.activeLetterbox.orientation !== LetterboxOrientation.Letterbox
+              && videoAr < playerAr
+              && ar < videoAr
+            ) || (
+              this.testResults.letterboxOrientation === LetterboxOrientation.Letterbox
+              && this.testResults.activeLetterbox.orientation !== LetterboxOrientation.Pillarbox
+              && videoAr > playerAr
+              && ar > videoAr
+            )
+          )
+        )
+      ) {
+        this.testResults.flags.cropMaintaining = true;
+        this.testResults.aspectRatioCorrectionPointless = true;
+        this.testResults.aspectRatioUpdated = false;
+        return false;
+      }
     }
+    this.testResults.aspectRatioCorrectionPointless = false;
 
     let transitionTime = 0;
 
@@ -2427,6 +2458,7 @@ export class Aard {
       }
       this.appliedEdges = undefined;
 
+      this.testResults.appliedAr = videoAr;
       this.testResults.activeLetterbox.width = 0;
       this.testResults.activeLetterbox.offset = 0;
       this.testResults.activeLetterbox.orientation = LetterboxOrientation.NotLetterbox;
