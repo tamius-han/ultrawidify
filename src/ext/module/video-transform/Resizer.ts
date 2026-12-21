@@ -342,10 +342,10 @@ class Resizer {
       }
     }
 
-    // Only update aspect ratio if there's a difference between the old and the new state
+    // Only update aspect ratio if there's a difference between the old and the new state.
+    // DO NOT update aspect ratio if only letterbox offset has changed, there's 95% chance it didn't really.
     if (
       !this.lastAr || ar.type !== this.lastAr.type || ar.ratio !== this.lastAr.ratio || ar.variant !== this.lastAr.variant
-      || ar.offset !== this.lastAr.offset || ar.offsetAxis !== this.lastAr.offsetAxis
       || (ar.transitionTime === 0 && !this.transitionSuppressed)
     ) {
       this.setAr(ar);
