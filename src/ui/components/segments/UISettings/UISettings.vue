@@ -111,65 +111,67 @@
             </div>
           </div>
 
-          <div class="field">
-            <div class="label">
-              Menu activator horizontal padding:
+          <template v-if="settings?.active?.ui?.general?.showAdvancedOptions">
+            <div class="field">
+              <div class="label">
+                Menu activator horizontal padding:
+              </div>
+              <div class="input range-input">
+                <input
+                  v-model="settings.active.ui.inPlayer.activatorPadding.x"
+                  class="slider"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  @change="(event) => saveSettings()"
+                >
+                <input
+                  style="margin-right: 0.6rem;"
+                  v-model="settings.active.ui.inPlayer.activatorPadding.x"
+                  @change="(event) => saveSettings(true)"
+                >
+                <select
+                  class="unit-select !min-w-[72px]"
+                  v-model="settings.active.ui.inPlayer.activatorPaddingUnit.x"
+                  @change="(event) => saveSettings(true)"
+                >
+                  <option value="%">%</option>
+                  <option value="px">px</option>
+                </select>
+              </div>
             </div>
-            <div class="input range-input">
-              <input
-                v-model="settings.active.ui.inPlayer.activatorPadding.x"
-                class="slider"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                @change="(event) => saveSettings()"
-              >
-              <input
-                style="margin-right: 0.6rem;"
-                v-model="settings.active.ui.inPlayer.activatorPadding.x"
-                @change="(event) => saveSettings(true)"
-              >
-              <select
-                class="unit-select !min-w-[72px]"
-                v-model="settings.active.ui.inPlayer.activatorPaddingUnit.x"
-                @change="(event) => saveSettings(true)"
-              >
-                <option value="%">%</option>
-                <option value="px">px</option>
-              </select>
-            </div>
-          </div>
 
-          <div class="field">
-            <div class="label">
-              Menu activator vertical padding:
+            <div class="field">
+              <div class="label">
+                Menu activator vertical padding:
+              </div>
+              <div class="input range-input">
+                <input
+                  v-model="settings.active.ui.inPlayer.activatorPadding.y"
+                  class="slider"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  @change="(event) => saveSettings()"
+                >
+                <input
+                  style="margin-right: 0.6rem;"
+                  v-model="settings.active.ui.inPlayer.activatorPadding.y"
+                  @change="(event) => saveSettings(true)"
+                >
+                <select
+                  class="unit-select !min-w-[72px]"
+                  v-model="settings.active.ui.inPlayer.activatorPaddingUnit.y"
+                  @change="(event) => saveSettings(true)"
+                >
+                  <option value="%">%</option>
+                  <option value="px">px</option>
+                </select>
+              </div>
             </div>
-            <div class="input range-input">
-              <input
-                v-model="settings.active.ui.inPlayer.activatorPadding.y"
-                class="slider"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                @change="(event) => saveSettings()"
-              >
-              <input
-                style="margin-right: 0.6rem;"
-                v-model="settings.active.ui.inPlayer.activatorPadding.y"
-                @change="(event) => saveSettings(true)"
-              >
-              <select
-                class="unit-select !min-w-[72px]"
-                v-model="settings.active.ui.inPlayer.activatorPaddingUnit.y"
-                @change="(event) => saveSettings(true)"
-              >
-                <option value="%">%</option>
-                <option value="px">px</option>
-              </select>
-            </div>
-          </div>
+          </template>
 
           <!-- <div class="field">
             <div class="label">

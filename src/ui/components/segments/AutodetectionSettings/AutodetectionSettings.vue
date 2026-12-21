@@ -152,7 +152,7 @@
         <div class="text-left">Enable smooth transitions for negligible aspect ratio changes</div>
       </div>
 
-      <div class="field" >
+      <div v-if="settings?.active?.ui?.general?.showAdvancedOptions" class="field" >
         <div class="label">When letterbox changes by less than:</div>
         <div class="range-input">
           <input type="text" :value="aardSettings.transitions.microCorrections.maxDelta" :disabled="!transitionSettings.enabled || !transitionSettings.microCorrections.enabled" @change="setNumericSetting(aardSettings, 'allowedArVariance', $event)">
@@ -200,7 +200,7 @@
         </InfoButton>
       </div>
 
-      <div class="field" >
+      <div v-if="settings?.active?.ui?.general?.showAdvancedOptions" class="field">
         <div class="label">Transition time:</div>
         <div class="range-input">
           <input type="text" :value="transitionSettings.smallCorrections.transitionTime" :disabled="!transitionSettings.enabled || !transitionSettings.smallCorrections.enabled" @change="setNumericSetting(transitionSettings.smallCorrections, 'transitionTime', $event)">
