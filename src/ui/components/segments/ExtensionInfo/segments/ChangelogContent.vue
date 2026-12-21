@@ -1,6 +1,29 @@
 <template>
   <p class="mb-4">Full changelog for older versions <a href="https://github.com/tamius-han/ultrawidify/blob/master/CHANGELOG.md" target="_blank">is available here</a>.</p>
 
+  <p>Changes in version <b>7.3.0</b></p>
+  <ul>
+    <li>
+      Video alignment can be set with keyboard/mouse shortcut
+      (<code>Shift + Alt + &lt;mouse movement&gt;</code> for existing users, <code>Shift + &lt;mouse movement&gt;</code> for new users)
+    </li>
+    <li>There is slightly more flexibility in assigning modifiers for mouse panning and alignment</li>
+    <li>Panning now also works when not zoomed in</li>
+    <li>Changes in letterbox offset no longer trigger unwanted aspect ratio corrections.</li>
+    <li>Aspect ratio changes are no longer applied when crop would be unaffected</li>
+    <li>
+      As mouse options expanded, <i>Keyboard & mouse</i> section has been split into <i>Keyboard shortcuts</i> and <i>Mouse options</i>,
+      which are now grouped under <i>Control options</i> group.
+    </li>
+    <li>Fixed the problem where 18:9 wasn't being cropped to 18:9</li>
+    <li>
+      Fixed problem where advanced player detection settings wouldn't save for sites
+      that haven't been initialized in site setting storage.
+      Updated UI of the advanced player detection settings for the benefit of people
+      who see that 'Save' button is disabled and lack the intellect to click the un-disabled 'Save as' button 4 pixels to the left.
+    </li>
+  </ul>
+
   <p>Changes in version <b class="font-semibold text-primary-400">7.2.3</b>:</p>
   <ul>
     <li>Updated e-mail template for bug reports</li>
@@ -13,38 +36,6 @@
     <li>Fix issue with in-player UI not being appropriately hidden</li>
     <li>In keyboard/mouse settings page, hide some of the aspect ratio options behind 'show advanced' toggle</li>
   </ul>
-
-  <p>Changes in version <b class="font-semibold text-primary-400">7.2.1</b>:</p>
-  <ul>
-    <li>Automatic aspect ratio detection crops now account for letterbox offset</li>
-    <li>Removed few scenarios in which subtitle detection would incorrectly trigger aspect ratio reset</li>
-    <li>Minor changes to default smooth transition limits</li>
-  </ul>
-
-  <p>Changes in version <b class="font-semibold text-primary-400">7.2.0</b>:</p>
-  <ul>
-    <li>Added smooth transitions when automatic aspect ratio makes small adjustments</li>
-    <li>Subtitles should reset aspect ratio only if they're detected outside the currently cropped area</li>
-    <li>Crop reset due to subtitle detection should always force `Fit` (contain) cropping mode</li>
-    <li>
-      Frames are now analyzed even when windowboxing is detected.
-      If subtitles are detected, subtitles are handled accordingly.
-      If detected aspect ratio implies letterbox/pillarbox has shrunk, aspect ratio is reset.
-    </li>
-    <li>
-      Letterbox detection now verifies whether detection is a legitimate horizontal/vertical edge, and rejects detection if it's not
-    </li>
-    <li>
-      Limited the range of aspect ratios that are considered valid. Everything outside the 0.42-4.2 range is treated as uncertain detection.
-      (While numbers are nice and nerd-friendly, they are somewhat rooted in reality. 0.42 is slightly narrower than 9:21 (vertical).
-      4.2 is slightly wider than the widest movie ever filmed (Napoleon, 1927; filmed in 4.00:1), though the widest legitimate media I personally
-      encountered only clocks in at 3.77:1 (Laibach - The Whistleblowers))
-    </li>
-  </ul>
-
-  <p>
-    <small>P.S. dear Lion Ceccah, it most certainly <i>wouldn't</i> be easier with <a href="https://youtu.be/wYEIv2qhYAI?list=RDwYEIv2qhYAI&t=6547" target="_blank">subtitles</a>. lp & lep pozdrav</small>
-  </p>
 </template>
 <script>
 import BrowserDetect from '@src/ext/conf/BrowserDetect';

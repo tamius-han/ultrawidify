@@ -2,6 +2,19 @@
 
 ## v7.x
 
+### v7.3.0
+
+* Mouse panning has been reworked to also work while not zoomed in
+* Mouse panning has "sticky" mode that works as a shortcut for setting alignment
+* More flexibility when settings modifier keys for mouse panning and alignment
+* As mouse options expanded, `Keyboard & mouse` section was split into `Keyboard shortcuts` and `Mouse options`, which are now grouped
+under `Control options` group. 
+* Fixed problem where advanced player detection settings wouldn't save for sites that haven't been initialized in site setting storage.
+Updated UI for the benefit of people who see that 'Save' button is disabled and lack the intellect to click the un-disabled 'Save as' button 4 pixels to the left.
+* Fixed problem where `18:9` didn't crop to 18:9
+* Changes in letterbox offset now no longer trigger unwanted aspect ratio corrections
+* Aspect ratio changes are no longer applied when crop would be unaffected
+
 ### v7.2.3 
 * Fix issue with onUpdated tab not opening correctly
 * Fix dead e-mail link
