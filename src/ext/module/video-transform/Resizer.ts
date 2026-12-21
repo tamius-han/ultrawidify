@@ -19,7 +19,7 @@ import * as _ from 'lodash';
 
 // when panning manually, this is the size of the gap between the video edge and the player edge
 // when video is panned fully to the side. TODO: maybe move this to settings
-const PAN_EDGE_GAP = 0.1;
+const PAN_EDGE_GAP = 16;
 
 if(Debug.debug) {
   console.log("Loading: Resizer.js");
@@ -660,6 +660,7 @@ class Resizer {
         xPos: this.getPanFactor(params.xPos, this.settings.active.mouseOptions.invertPan),
         yPos: this.getPanFactor(params.yPos, this.settings.active.mouseOptions.invertPan),
       };
+
     } else {
      this.videoAlignment = {
         x: params.x ?? VideoAlignmentType.Default,
@@ -913,29 +914,31 @@ class Resizer {
 
     // NOTE: manual panning is probably broken now.
     // (argument could be made that manual panning was also broken before)
-    const alignXOffset = (realVideoWidth * stretchFactors.xFactor - this.videoData.player.dimensions.width) * 0.5;
-    const alignYOffset = (realVideoHeight * stretchFactors.yFactor - this.videoData.player.dimensions.height) * 0.5;
+    const borderGapX = (realVideoWidth * stretchFactors.xFactor - this.videoData.player.dimensions.width) * 0.5;
+    const borderGapY = (realVideoHeight * stretchFactors.yFactor - this.videoData.player.dimensions.height) * 0.5;
 
     // if one is custom, the other should be custom, too
 
     if (this.videoAlignment.x === VideoAlignmentType.Custom) {
-      const maxPanX = Math.max(alignXOffset + PAN_EDGE_GAP * this.videoData.player.dimensions.width, 0);
-      const maxPanY = Math.max(alignYOffset + PAN_EDGE_GAP * this.videoData.player.dimensions.height, 0);
 
-      translate.x += maxPanX * (this.videoAlignment.xPos ?? 0);
-      translate.y += maxPanY * (this.videoAlignment.yPos ?? 0);
+      // This ensures small gap at the edges when zoomed in, and lack of gap on the edges when not.
+      const panGapX = 1 + (PAN_EDGE_GAP / Math.abs(borderGapX));
+      const panGapY = 1 + (PAN_EDGE_GAP / Math.abs(borderGapY));
+
+      translate.x += panGapX * borderGapX * (this.videoAlignment.xPos ?? 0);
+      translate.y += panGapY * borderGapY * (this.videoAlignment.yPos ?? 0);
     } else {
       // correct horizontal alignment according to the settings
       if (!stretchFactors.preventAlignment?.x) {
         const horizontalCropOffset = stretchFactors.relativeCropLimits?.left
           ? this.videoData.player.dimensions.width * stretchFactors.relativeCropLimits.left
-          : alignXOffset;
+          : borderGapX;
         // Crop limits can grow without bound as the target ratio approaches the player ratio.
-        const horizontalOffset = alignXOffset < 0
-          ? alignXOffset
+        const horizontalOffset = borderGapX < 0
+          ? borderGapX
           : (Number.isFinite(horizontalCropOffset)
-            ? Math.max(0, Math.min(horizontalCropOffset, alignXOffset))
-            : alignXOffset);
+            ? Math.max(0, Math.min(horizontalCropOffset, borderGapX))
+            : borderGapX);
         if (this.videoAlignment.x == VideoAlignmentType.Left) {
           translate.x += horizontalOffset;
         } else if (this.videoAlignment.x == VideoAlignmentType.Right) {
@@ -946,9 +949,9 @@ class Resizer {
       // correct vertical alignment according to the settings
       if (!stretchFactors.preventAlignment?.y) {
         if (this.videoAlignment.y == VideoAlignmentType.Top) {
-          translate.y += stretchFactors?.relativeCropLimits?.top ? (this.videoData.player.dimensions.height * stretchFactors?.relativeCropLimits?.top): alignYOffset;
+          translate.y += stretchFactors?.relativeCropLimits?.top ? (this.videoData.player.dimensions.height * stretchFactors?.relativeCropLimits?.top): borderGapY;
         } else if (this.videoAlignment.y == VideoAlignmentType.Bottom) {
-          translate.y -= stretchFactors?.relativeCropLimits?.top ? (this.videoData.player.dimensions.height * stretchFactors?.relativeCropLimits?.top): alignYOffset;
+          translate.y -= stretchFactors?.relativeCropLimits?.top ? (this.videoData.player.dimensions.height * stretchFactors?.relativeCropLimits?.top): borderGapY;
         }
       }
     }
@@ -963,7 +966,7 @@ class Resizer {
       '\nplayer dimensions:    ', {w: this.videoData.player.dimensions.width, h: this.videoData.player.dimensions.height},
       '\nvideo dimensions:     ', {w: this.videoData.video.offsetWidth, h: this.videoData.video.offsetHeight},
       '\nreal video dimensions:', {w: realVideoWidth, h: realVideoHeight},
-      '\nalign. base offset:   ', {alignXOffset, alignYOffset},
+      '\nborder gap:           ', {borderGapX, borderGapY},
       '\nauto compensation:    ', 'x', autoHeightCompensationFactor,
       '\nstretch factors:      ', stretchFactors,
       '\npan & zoom:           ', this.pan, this.zoom.scale,
