@@ -99,10 +99,8 @@ export class AlignmentOverlay {
           <br/>
           <br/>
           <small>
-            You can hide this overlay in the settings.<br/>
-            <br/>
-            Overlay visibility can be toggled in the <i>UI settings</i> segment.<br/>
-            Overlay activation can be changed in the <i>Control options</i> → <i>Mouse options</i> segment.
+            You can hide this overlay or change activation keys.<br/>
+            Open settings and go to the <i>Control options</i> → <i>Mouse options</i> segment.
           </small>
         </div>
       </div>
@@ -134,6 +132,7 @@ export class AlignmentOverlay {
     document.addEventListener('mouseleave', this.hide);
     document.addEventListener('scroll', this.hide, true);
     window.addEventListener('resize', this.positionHost);
+    this.settings.listenAfterChange(this.onSettingsChanged);
   }
 
   destroy() {
@@ -143,6 +142,7 @@ export class AlignmentOverlay {
     document.removeEventListener('mouseleave', this.hide);
     document.removeEventListener('scroll', this.hide, true);
     window.removeEventListener('resize', this.positionHost);
+    this.settings.removeAfterChangeListener(this.onSettingsChanged);
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     this.hide();
@@ -153,9 +153,9 @@ export class AlignmentOverlay {
   }
 
   private onMouseMove = (event: MouseEvent) => {
-    const activation = this.settings.active.mouseOptions.alignment.computedActivation;
+    const { computedActivation: activation, showOverlay } = this.settings.active.mouseOptions.alignment;
     const anchor = this.host?.parentElement;
-    if (!activation || computeMouseModifiers(event) !== activation || !anchor || !event.composedPath().includes(anchor)) {
+    if (!showOverlay || !activation || computeMouseModifiers(event) !== activation || !anchor || !event.composedPath().includes(anchor)) {
       this.hide();
       return;
     }
@@ -179,6 +179,12 @@ export class AlignmentOverlay {
 
   private onModifiersChanged = (event: KeyboardEvent) => {
     if (computeMouseModifiers(event) !== this.settings.active.mouseOptions.alignment.computedActivation) {
+      this.hide();
+    }
+  };
+
+  private onSettingsChanged = () => {
+    if (!this.settings.active.mouseOptions.alignment.showOverlay) {
       this.hide();
     }
   };

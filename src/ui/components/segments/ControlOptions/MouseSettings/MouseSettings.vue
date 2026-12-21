@@ -14,6 +14,19 @@
           </ModifierSelector>
         </div>
       </div>
+      <div class="field">
+        <div class="field">
+          <div class="label">
+            <input type="checkbox"
+              v-model="settings.active.mouseOptions.alignment.showOverlay"
+              @change="saveSettings()"
+            >
+          </div>
+          <div class="text-left">
+            Show video alignment overlay when aligning
+          </div>
+        </div>
+      </div>
 
       <div class="field">
         <div class="label">

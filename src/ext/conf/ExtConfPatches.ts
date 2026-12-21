@@ -988,7 +988,8 @@ const ExtensionConfPatch = Object.freeze([
 
         userOptions.mouseOptions.alignment = {
           activation: ['shiftKey', 'altKey'],
-          computedActivation: 'sa'
+          computedActivation: 'sa',
+          showOverlay: true
         };
 
         userOptions.mouseOptions.zoom = {

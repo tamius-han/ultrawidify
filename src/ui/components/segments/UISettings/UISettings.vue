@@ -235,6 +235,24 @@
         </div>
       </div>
 
+      <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">Other UI options</h3>
+      <div class="flex flex-col gap-2">
+        <div class="field">
+
+          <div class="field">
+            <div class="label">
+              <input type="checkbox"
+                v-model="settings.active.mouseOptions.alignment.showOverlay"
+                @change="saveSettings()"
+              >
+            </div>
+            <div class="text-left">
+              Enable video alignment overlay
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
     <div v-else>
       Loading settings ...

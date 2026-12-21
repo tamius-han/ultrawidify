@@ -238,24 +238,21 @@ const ExtensionConf: SettingsInterface = {
   commands: generateCommands(),
   mouseOptions: {
     panning: {
-      activation: undefined,
+      activation: [ 'shiftKey', 'altKey'],
+      computedActivation: 'sa',
       invertDirection: false
     },
     alignment: {
-      activation: undefined
+      activation: [ 'shiftKey' ],
+      computedActivation: 's',
+      showOverlay: true
     },
     zoom: {
-      activation: undefined,
+      activation: [],
+      computedActivation: '',
       invertDirection: false,
       sensitivity: 1
     },
-
-    shiftPan: true,
-    ctrlPan: false,
-    shiftZoom: false,
-    invertPan: false,
-    invertZoom: false,
-    zoomSensitivity: 1,
   },
   whatsNewChecked: true,
   newFeatureTracker: {
