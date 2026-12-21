@@ -6,6 +6,7 @@ import EventBus from '@src/ext/module/EventBus';
 import { MouseHandler } from '@src/ext/module/kbm/PlayerMouseHandler';
 import { ComponentLogger } from '@src/ext/module/logging/ComponentLogger';
 import { SiteSettings } from '@src/ext/module/settings/SiteSettings';
+import { AlignmentOverlay } from '@src/ext/module/uwui/AlignmentOverlay';
 import UI from '@src/ext/module/uwui/UI';
 import PageInfo from '@src/ext/module/video-data/PageInfo';
 import VideoData from '@src/ext/module/video-data/VideoData';
@@ -119,6 +120,7 @@ class PlayerData {
   private markedElementIndex: number | undefined;
 
   private ui: UI;
+  private alignmentOverlay?: AlignmentOverlay;
 
   private _isTrackDimensionChangesActive: boolean = false;
   private mouseHandler: MouseHandler;
@@ -360,6 +362,7 @@ class PlayerData {
     this.stopChangeDetection();
     this.mouseHandler?.destroy();
     this.ui?.destroy();
+    this.alignmentOverlay?.destroy();
     this.notificationService?.destroy();
   }
 
@@ -662,6 +665,7 @@ class PlayerData {
     // clean up and re-initialize UI
     this.ui?.destroy();
     delete this.ui;
+    this.alignmentOverlay?.destroy();
 
     // Don't forget to also move observer to the new player
     // (if observer exists)
@@ -679,6 +683,9 @@ class PlayerData {
     // this.mouseHandler =
 
     this.observer?.observe(this.element);
+
+    this.alignmentOverlay = new AlignmentOverlay(this.videoData.settings);
+    this.alignmentOverlay.mount(this.element);
 
     this.ui = new UI(
       'ultrawidifyUi',

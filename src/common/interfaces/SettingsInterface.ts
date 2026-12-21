@@ -229,7 +229,6 @@ export interface InPlayerUIOptions  {
   minEnabledWidth: number,                 // don't show UI if player is narrower than % of screen width
   minEnabledHeight: number,                // don't show UI if player is narrower than % of screen height
   activation: 'player' | 'trigger-zone' | 'distance' | 'none',   // what needs to be hovered in order for UI to be visible
-  activateWithCtrl: boolean,
   activateWithKey: string[],
   computedActivateWithKey: string,
   activationDistance: number,
@@ -332,7 +331,8 @@ interface SettingsInterface {
     },
     alignment: {
       activation: string[],
-      computedActivation: string
+      computedActivation: string,
+      showOverlay: boolean,
     },
     zoom: {
       activation: string[],

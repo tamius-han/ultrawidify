@@ -6,14 +6,16 @@
     <!-- The rest of the tab is under 'edit ratios and shortcuts' row -->
     <div v-if="settings" class="flex flex-col" style="width: 100%">
 
-      <div class="flex flex-col gap-2">
+
+      <h3 class="text-primary-300 text-[1.25em] mt-4 border-b-1 border-b-stone-700">In-player controls</h3>
+      <div class="flex flex-col gap-2 mt-2">
         <div
           class="flex flex-col field-group compact-form gap-2"
         >
 
           <div class="field">
             <div class="label">
-              Activate in-player UI:
+              Activate in-player controls:
             </div>
             <div class="select">
               <select
@@ -32,7 +34,7 @@
               </select>
             </div>
           </div>
-          <div class="hint">This options only take effect if <i>Enable in-player UI</i> option is turned on.</div>
+          <div class="hint">This options only take effect if <i>Enable in-player controls</i> option is turned on.</div>
 
 
           <div class="field">
@@ -41,7 +43,6 @@
             </div>
             <div class="flex flex-input select">
               <ModifierSelector
-                :showCtrlKey="false"
                 :selectedModifiers="settings.active.ui.inPlayer.activateWithKey"
                 @update:selectedModifiers="updatePlayerUIActivator($event)"
               >
@@ -91,7 +92,7 @@
             </div>
           </div>
 
-          <div class="field" :class="{'disabled': settings.active.ui.inPlayer.activation !== 'trigger-zone'}">
+          <div class="field" v-show="settings.active.ui.inPlayer.activation === 'trigger-zone'">
             <div class="label">Edit trigger zone:</div>
             <button @click="startTriggerZoneEdit()">Edit</button>
           </div>
@@ -243,14 +244,16 @@
 
 <script lang="ts">
 import ExtensionMode from '@src/common/enums/ExtensionMode.enum';
+import { computeActivation } from '@src/common/utils/computeMouseModifiers';
 import { ArVariant } from '@src/common/interfaces/ArInterface';
 import { MenuPosition } from '@src/common/interfaces/ClientUiMenu.interface';
 import BrowserDetect from '@src/ext/conf/BrowserDetect';
 import { generateCommands } from '@src/ext/conf/ExtensionConf';
-import { defineComponent } from 'vue';
+import { defineComponent, defineAsyncComponent } from 'vue';
 
 export default defineComponent({
   components: {
+    ModifierSelector: defineAsyncComponent(() => import('@src/ui/components/common/ModifierSelector.vue')),
   },
   data() {
     return {
@@ -289,6 +292,7 @@ export default defineComponent({
         this.settings.active.ui.inPlayer.activateWithKey = undefined;
       } else {
         this.settings.active.ui.inPlayer.activateWithKey = value;
+        this.settings.active.ui.inPlayer.computedActivateWithKey = computeActivation(value);
       }
       this.settings.saveWithoutReload();
     },

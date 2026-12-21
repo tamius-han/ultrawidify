@@ -44,9 +44,16 @@
         <div class="label">
           Zoom video by scrolling and holding:
         </div>
+        <!--
+          —————————————— NOTE ——————————————————
+          ctrl+scroll is already 'zoom' in all browsers, so we disable that.
+          meta+scroll and alt+scroll likewise scroll the page, so we can't use that either.
+        -->
         <div class="flex flex-input select">
           <ModifierSelector
             :showCtrlKey="false"
+            :showMetaKey="false"
+            :showAltKey="false"
             :selectedModifiers="settings.active.mouseOptions.zoom.activation"
             @update:selectedModifiers="updateOptions('zoom', $event)"
           >
@@ -68,11 +75,10 @@
 
       <div class="field">
         <div class="label">
-          Show in-player UI when moving mouse and holding:
+          Show in-player controls when moving mouse and holding:
         </div>
         <div class="flex flex-input select">
           <ModifierSelector
-            :showCtrlKey="false"
             :selectedModifiers="settings.active.ui.inPlayer.activateWithKey"
             @update:selectedModifiers="updatePlayerUIActivator($event)"
           >
@@ -80,17 +86,6 @@
         </div>
       </div>
 
-      <div class="field">
-        <div class="label">
-          <input type="checkbox"
-            v-model="settings.active.ui.inPlayer.activateWithCtrl"
-            @change="saveSettings()"
-          >
-        </div>
-        <div class="text-left">
-          Show in-player UI on <code>Ctrl</code> + mouse move
-        </div>
-      </div>
     </div>
   </div>
 </template>
@@ -98,6 +93,7 @@
 <script lang="ts">
 import ModifierSelector from '@src/ui/components/common/ModifierSelector.vue';
 import { defineComponent } from 'vue';
+import { computeActivation } from '@src/common/utils/computeMouseModifiers';
 
 export default defineComponent({
   components: {
@@ -121,12 +117,12 @@ export default defineComponent({
     },
     updateOptions(optionType: string, value: string[]) {
       this.settings.active.mouseOptions[optionType].activation = value;
-      this.settings.active.mouseOptions[optionType].computedActivation = value.map(x => x.charAt(0)).join('');
+      this.settings.active.mouseOptions[optionType].computedActivation = computeActivation(value);
       this.settings.saveWithoutReload();
     },
     updatePlayerUIActivator(value: string[]) {
       this.settings.active.ui.inPlayer.activateWithKey = value;
-      this.settings.active.ui.inPlayer.computedActivateWithKey = value.map(x => x.charAt(0)).join('');
+      this.settings.active.ui.inPlayer.computedActivateWithKey = computeActivation(value);
       this.settings.saveWithoutReload();
     },
     updatePanOptions() {

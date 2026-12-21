@@ -137,12 +137,12 @@
             </div>
           </div>
 
-          <h3>In-player UI</h3>
-          <p><b>TL;DR:</b> UI can be set to only activate while holding CTRL and moving mouse. Menu position can be changed (in full settings).</p>
+          <h3>In-player Controls</h3>
+          <p><b>TL;DR:</b> Controls can be set to only activate while holding CTRL and moving mouse. Menu position can be changed (in full settings).</p>
 
           <div>
             <div class="field">
-              <div class="label">Enable in-player UI:</div>
+              <div class="label">Enable in-player Controls:</div>
               <div class="select">
                 <select v-model="settings.active.sites['@global'].enableUI">
                   <option :value="ExtensionMode.All">Always</option>
@@ -157,13 +157,13 @@
             </div>
 
             <div class="field" :class="{ 'disabled': settings.active.sites['@global'].enableUI === ExtensionMode.Disabled }">
-              <div class="label">Show UI when:</div>
+              <div class="label">Show controls when:</div>
               <div class="select">
                 <select v-model="settings.active.ui.inPlayer.activation">
                   <option value="player">Moving mouse over video player</option>
                   <option v-if="settings.active.ui.inPlayer.activation === 'trigger-zone'" value="trigger-zone">When moving mouse over the trigger zone (REMOVED OPTION — please pick 'distance' option and configure activation distance)</option>
                   <option value="distance">(experimental) When moving mouse close to the menu activator</option>
-                  <option value="none">Don't show UI (unless 'show while holding ctrl' option says otherwise)</option>
+                  <option value="none">Don't show controls (unless 'show while holding keys' option says otherwise)</option>
                 </select>
               </div>
             </div>
@@ -196,9 +196,9 @@
             <div class="field" :class="{ 'disabled': settings.active.sites['@global'].enableUI === ExtensionMode.Disabled }">
               <div class="label">Also show UI when holding ctrl & moving mouse:</div>
               <div class="select">
-                <select v-model="settings.active.ui.inPlayer.activateWithCtrl">
-                  <option :value="true">Yes</option>
-                  <option :value="false">No</option>
+                <select v-model="settings.active.ui.inPlayer.computedActivateWithKey" @change="updateActivateWithKeys()">
+                  <option value="c">Yes</option>
+                  <option value="">No</option>
                 </select>
               </div>
             </div>
@@ -359,6 +359,10 @@ export default {
   components: {
   },
   methods: {
+    updateActivateWithKeys() {
+      const value = this.settings.active.ui.inPlayer.computedActivateWithKey;
+      this.settings.active.ui.inPlayer.activateWithKey = value === 'c' ? ['ctrlKey'] : [];
+    },
     updateAutodetectionLimit(event: Event) {
       const target = event.target as HTMLSelectElement;
       const v = Number(target.value);

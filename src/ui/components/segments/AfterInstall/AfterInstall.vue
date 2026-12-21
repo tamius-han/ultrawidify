@@ -100,9 +100,9 @@
         </div>
 
         <div>
-          <h2 class="mt-4 !text-[1.25rem] text-primary-300">What to do with in-player UI</h2>
+          <h2 class="mt-4 !text-[1.25rem] text-primary-300">What to do with in-player controls</h2>
           <p>
-            In-player UI may not be visible if video player is not big enough.
+            In-player controls may not be visible if video player is not big enough.
             More configuration options can be found in the settings.
           </p>
 
@@ -111,21 +111,21 @@
             <div :class="{'active': uwui === 'player'}" @click="setUIMode('player')">
               <h3>Show when moving mouse anywhere over video</h3>
               <div>
-                In-player UI will be displayed whenever the mouse is moved over the video player. UI hides when mouse stops moving.
+                In-player controls will be displayed whenever the mouse is moved over the video player. Controls hide when mouse stops moving.
               </div>
             </div>
 
             <div :class="{'active': uwui === 'distance'}" @click="setUIMode('distance')">
               <h3>Show when mouse is close to activator</h3>
               <div>
-                In-player UI will be displayed only when the mouse is near the activator element. UI hides when the mouse moves away or stops moving.
+                In-player controls will be displayed only when the mouse is near the activator element. Controls hide when the mouse moves away or stops moving.
               </div>
             </div>
 
             <div :class="{'active': uwui === 'ctrl-mouse'}" @click="setUIMode('ctrl-mouse')">
               <h3>Show only when moving mouse and holding CTRL</h3>
               <div>
-                In-player UI will only be shown while moving the mouse and holding the CTRL key.
+                In-player controls will only be shown while moving the mouse and holding the CTRL key.
               </div>
             </div>
 
@@ -380,10 +380,12 @@ export default {
     setUIMode(uwui: 'none' | 'player' | 'distance' | 'ctrl-mouse' ) {
       if (uwui === 'none') {
         this.settings.active.ui.inPlayer.activation = 'none';
-        this.settings.active.ui.inPlayer.activateWithCtrl = false;
+        this.settings.active.ui.inPlayer.activateWithKey = [];
+        this.settings.active.ui.inPlayer.computedActivateWithKey = '';
         this.settings.active.sites['@global'].enableUI = ExtensionMode.Disabled;
       } else {
-        this.settings.active.ui.inPlayer.activateWithCtrl = true;
+        this.settings.active.ui.inPlayer.activateWithKey = [ 'ctrlKey' ],
+        this.settings.active.ui.inPlayer.computedActivateWithKey = 'c';
         this.settings.active.sites['@global'].enableUI = ExtensionMode.Theater;
 
         if (uwui === 'ctrl-mouse') {

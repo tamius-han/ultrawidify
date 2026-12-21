@@ -122,7 +122,7 @@
       <!-- Enable UI -->
       <div class="field">
         <div class="label">
-          Enable <span class="color-emphasis">in-player UI</span>
+          Enable <span class="color-emphasis">in-player controls</span>
           <span class="sub-label"><br/>under the following conditions:</span>
         </div>
         <div class="select">
