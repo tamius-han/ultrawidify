@@ -215,6 +215,7 @@ export class AardDebugUi {
 
     const statsWindow = this.shadow.querySelector<HTMLDivElement>('#uw-aard-window_debug-stats');
     statsWindow?.appendChild(this.debugResults.element);
+    void this.debugResults.restoreSettings();
 
     this.getElement('uw-aard-debug-ui_enable-stop-on-change').onclick = () => this.changePauseOnCheck(true);
     this.getElement('uw-aard-debug-ui_disable-stop-on-change').onclick = () => this.changePauseOnCheck(false);

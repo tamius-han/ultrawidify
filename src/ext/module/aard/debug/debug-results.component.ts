@@ -6,6 +6,26 @@ import template from './debug-results.component.html?raw';
 const PERF_ROWS = ['current', 'average', 'low'] as const;
 type PerfRow = typeof PERF_ROWS[number];
 type PerformanceMode = 'tldr' | 'basic' | 'advanced';
+type Opacity = 100 | 50 | 0;
+type Blur = 0 | 4 | 8 | 16;
+
+const STORAGE_KEYS = {
+  opacity: 'uwAardDebugResultsOpacity',
+  blur: 'uwAardDebugResultsBlur',
+  performanceMode: 'uwAardDebugResultsPerformanceMode',
+} as const;
+
+function isOpacity(value: unknown): value is Opacity {
+  return value === 0 || value === 50 || value === 100;
+}
+
+function isBlur(value: unknown): value is Blur {
+  return value === 0 || value === 4 || value === 8 || value === 16;
+}
+
+function isPerformanceMode(value: unknown): value is PerformanceMode {
+  return value === 'tldr' || value === 'basic' || value === 'advanced';
+}
 
 export class AardDebugResults {
 
@@ -19,11 +39,15 @@ export class AardDebugResults {
 
   private elements: any;
   public performanceMode: PerformanceMode = 'advanced';
+  private changed = {opacity: false, blur: false, performanceMode: false};
+  private saveQueue: Promise<void> = Promise.resolve();
 
-  setOpacity(percent: 100 | 50 | 0) {
+  private setOpacity(percent: Opacity) {
     this.element.dataset.opacity = `${percent}`;
     this.element.querySelectorAll<HTMLButtonElement>('[data-opacity-button]').forEach(btn => {
-      btn.style.fontWeight = btn.dataset.opacityButton === `${percent}` ? 'bold' : '';
+      const selected = btn.dataset.opacityButton === `${percent}`;
+      btn.style.fontWeight = selected ? 'bold' : '';
+      btn.setAttribute('aria-pressed', `${selected}`);
     });
 
     const win = this.element.parentElement;
@@ -33,34 +57,110 @@ export class AardDebugResults {
     }
   }
 
-  constructor(onPerformanceModeChange: () => void) {
+  private setBlur(pixels: Blur) {
+    this.element.querySelectorAll<HTMLButtonElement>('[data-blur-button]').forEach(btn => {
+      const selected = btn.dataset.blurButton === `${pixels}`;
+      btn.style.fontWeight = selected ? 'bold' : '';
+      btn.setAttribute('aria-pressed', `${selected}`);
+    });
+
+    const win = this.element.parentElement;
+    if (win) {
+      win.style.backdropFilter = pixels === 0 ? 'none' : `blur(${pixels}px)`;
+    }
+  }
+
+  private setPerformanceMode(mode: PerformanceMode) {
+    this.performanceMode = mode;
+    this.element.dataset.performanceMode = mode;
+    this.element.querySelectorAll<HTMLButtonElement>('[data-performance-mode-button]').forEach(button => {
+      const selected = button.dataset.performanceModeButton === mode;
+      button.setAttribute('aria-pressed', `${selected}`);
+      button.style.fontWeight = selected ? 'bold' : '';
+    });
+  }
+
+  private saveSetting(key: string, value: Opacity | Blur | PerformanceMode) {
+    this.saveQueue = this.saveQueue.then(() => chrome.storage.local.set({[key]: value})).catch(error => {
+      console.error('[uw::aard] Failed to save debug results setting:', error);
+    });
+  }
+
+  async restoreSettings() {
+    this.setOpacity(100);
+    this.setBlur(0);
+    let saved: Record<string, unknown>;
+    try {
+      saved = await chrome.storage.local.get(Object.values(STORAGE_KEYS));
+    } catch (error) {
+      console.error('[uw::aard] Failed to restore debug results settings:', error);
+      return;
+    }
+
+    const opacity = saved[STORAGE_KEYS.opacity];
+    const blur = saved[STORAGE_KEYS.blur];
+    const performanceMode = saved[STORAGE_KEYS.performanceMode];
+    if (opacity !== undefined && !isOpacity(opacity)) {
+      console.warn('[uw::aard] Invalid saved debug results opacity:', opacity);
+    } else if (!this.changed.opacity && isOpacity(opacity)) {
+      this.setOpacity(opacity);
+    }
+    if (blur !== undefined && !isBlur(blur)) {
+      console.warn('[uw::aard] Invalid saved debug results blur:', blur);
+    } else if (!this.changed.blur && isBlur(blur)) {
+      this.setBlur(blur);
+    }
+    if (performanceMode !== undefined && !isPerformanceMode(performanceMode)) {
+      console.warn('[uw::aard] Invalid saved debug results performance mode:', performanceMode);
+    } else if (!this.changed.performanceMode && isPerformanceMode(performanceMode)) {
+      this.setPerformanceMode(performanceMode);
+      this.onPerformanceModeChange();
+    }
+  }
+
+  constructor(private onPerformanceModeChange: () => void) {
     this.element = document.createElement('div');
     this.element.innerHTML = template;
 
     this.element.querySelectorAll<HTMLButtonElement>('[data-opacity-button]').forEach(btn => {
-      btn.onclick = () => this.setOpacity(+btn.dataset.opacityButton as 100 | 50 | 0);
+      btn.onclick = () => {
+        const opacity = Number(btn.dataset.opacityButton);
+        if (!isOpacity(opacity)) {
+          throw new Error(`Unknown opacity: ${btn.dataset.opacityButton}`);
+        }
+        this.changed.opacity = true;
+        this.setOpacity(opacity);
+        this.saveSetting(STORAGE_KEYS.opacity, opacity);
+      };
     });
     this.setOpacity(100);
 
-    this.element.dataset.performanceMode = this.performanceMode;
+    this.element.querySelectorAll<HTMLButtonElement>('[data-blur-button]').forEach(btn => {
+      btn.onclick = () => {
+        const blur = Number(btn.dataset.blurButton);
+        if (!isBlur(blur)) {
+          throw new Error(`Unknown blur: ${btn.dataset.blurButton}`);
+        }
+        this.changed.blur = true;
+        this.setBlur(blur);
+        this.saveSetting(STORAGE_KEYS.blur, blur);
+      };
+    });
+    this.setBlur(0);
+
+    this.setPerformanceMode(this.performanceMode);
     this.element.querySelectorAll<HTMLButtonElement>('[data-performance-mode-button]').forEach(btn => {
       btn.onclick = () => {
         const mode = btn.dataset.performanceModeButton;
-        if (mode !== 'tldr' && mode !== 'basic' && mode !== 'advanced') {
+        if (!isPerformanceMode(mode)) {
           throw new Error(`Unknown performance mode: ${mode}`);
         }
-        this.performanceMode = mode;
-        this.element.dataset.performanceMode = mode;
-        this.element.querySelectorAll<HTMLButtonElement>('[data-performance-mode-button]').forEach(button => {
-          const selected = button.dataset.performanceModeButton === mode;
-          button.setAttribute('aria-pressed', `${selected}`);
-          button.style.fontWeight = selected ? 'bold' : '';
-        });
-        onPerformanceModeChange();
+        this.changed.performanceMode = true;
+        this.setPerformanceMode(mode);
+        this.saveSetting(STORAGE_KEYS.performanceMode, mode);
+        this.onPerformanceModeChange();
       };
     });
-    const advancedButton = this.element.querySelector<HTMLButtonElement>('[data-performance-mode-button="advanced"]');
-    advancedButton.style.fontWeight = 'bold';
 
     this.elements = {
       status: {
