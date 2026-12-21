@@ -50,18 +50,6 @@
             </div>
           </div>
 
-          <!-- <div class="field">
-            <div class="label">
-              <input type="checkbox"
-                v-model="settings.active.ui.inPlayer.activateWithCtrl"
-                @change="saveSettings()"
-              >
-            </div>
-            <div class="text-left">
-              Also show when moving mouse and holding
-            </div>
-          </div> -->
-
           <div v-show="settings.active.ui.inPlayer.activation === 'distance'" class="field">
             <div class="label">
               Show menu when mouse is closer than:

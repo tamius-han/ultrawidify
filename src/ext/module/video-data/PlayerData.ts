@@ -334,16 +334,11 @@ class PlayerData {
       !this.siteSettings.canRunExtension(this.environment)
       || (!this.siteSettings.canRunUI(this.environment) && !uiSettings.computedActivateWithKey)
       || (uiSettings.activation === 'none' && !uiSettings.computedActivateWithKey)
-      // || !playerDimensions
-      // || typeof playerDimensions.width !== 'number'
-      // || typeof playerDimensions.height !== 'number'
     ) {
       return false;
     }
 
     return true;
-    // return playerDimensions.width >= window.innerWidth * uiSettings.minEnabledWidth
-    //   && playerDimensions.height >= window.innerHeight * uiSettings.minEnabledHeight;
   }
 
   isSiteEnabledForInPlayerUI(): boolean {
