@@ -21,7 +21,29 @@
 
     <div class="button-container">
       <ShortcutButton
-        v-for="(command, index) of settings?.active.commands.crop.filter(x => x.arguments?.type !== AspectRatioType.Fixed && x.arguments?.variant === undefined)"
+        v-for="(command, index) of settings?.active.commands.crop.filter(x => x.arguments?.type === AspectRatioType.Reset && x.arguments?.variant === undefined)"
+        :key="index"
+        :classList="{
+          'border !border-primary-700 text-primary-500 active-option': currentCropCommand === `${command.arguments.type}-${command.arguments.ratio ?? 'x'}`
+        }"
+        :label="command.label"
+        :shortcut="getKeyboardShortcutLabel(command)"
+        :secondaryShortcut="getSecondaryKeyboardShortcutLabel(command)"
+        @click="execCrop(command)"
+      ></ShortcutButton>
+            <ShortcutButton
+        v-for="(command, index) of settings?.active.commands.crop.filter(x => x.arguments?.type === AspectRatioType.Cover && x.arguments?.variant === undefined)"
+        :key="index"
+        :classList="{
+          'border !border-primary-700 text-primary-500 active-option': currentCropCommand === `${command.arguments.type}-${command.arguments.ratio ?? 'x'}`
+        }"
+        :label="command.label"
+        :shortcut="getKeyboardShortcutLabel(command)"
+        :secondaryShortcut="getSecondaryKeyboardShortcutLabel(command)"
+        @click="execCrop(command)"
+      ></ShortcutButton>
+      <ShortcutButton
+        v-for="(command, index) of settings?.active.commands.crop.filter(x => x.arguments?.type === AspectRatioType.Automatic && x.arguments?.variant === undefined)"
         :key="index"
         :classList="{
           'border !border-primary-700 text-primary-500 active-option': currentCropCommand === `${command.arguments.type}-${command.arguments.ratio ?? 'x'}`
@@ -33,143 +55,150 @@
       ></ShortcutButton>
     </div>
 
-    <div class="w-full">
-      <div class="text-white font-mono text-semibold mt-4 mb-1">Specific content aspect ratio:</div>
-
-      <div class="w-full flex flex-row gap-2 flex-wrap">
-        <template v-for="(command, index) of settings?.active.commands.crop.sort((a, b) => (a.arguments.ratio ?? 0) - (b.arguments.ratio ?? 0))" :key="index">
-          <template v-if="command.arguments?.type === AspectRatioType.Fixed && command.arguments?.variant === undefined">
-            <ShortcutButton
-              :classList="{
-                'w-24': true,
-                'border !border-transparent-700 text-primary-500 !bg-transparent active-option': currentCropCommand === `${command.arguments.type}-${command.arguments.ratio ?? 'x'}`
-              }"
-              :label="command.label"
-              :shortcut="getKeyboardShortcutLabel(command)"
-              :secondaryShortcut="getSecondaryKeyboardShortcutLabel(command)"
-              @click="execCrop(command)"
-            ></ShortcutButton>
-          </template>
-        </template>
+    <div class="w-full border border-1 border-stone-800 p-4 mt-6 relative">
+      <div class="absolute top-0 left-0 text-white font-mono text-semibold mb-1 -mt-3 pr-2 bg-stone-950">Specific content aspect ratio:</div>
+      <div
+        v-if="settings?.active.commands.crop.find(x => x.arguments?.type === AspectRatioType.Cover && x.arguments?.variant === undefined && x.shortcut)"
+        class="absolute top-0 right-0 text-stone-500 font-mono text-semibold mb-1 -mt-3 pr-2 bg-stone-950"
+      >
+        Cycle ratios: {{ getKeyboardShortcutLabel(settings.active.commands.crop.find(x => x.arguments?.type === AspectRatioType.Cover && x.arguments?.variant === undefined)) }}
       </div>
-    </div>
-
-    <div class="w-full">
-      <div class="text-white font-mono text-semibold mt-4 mb-1">Content fit:</div>
-      <div class="w-full flex flex-row gap-2 flex-wrap">
-        <template v-for="(command, index) of settings?.active.commands.videoFit ?? []">
-          <template v-if="command.action === 'set-ar-variant'">
-            <ShortcutButton
-              :key="index"
-              class="min-w-28"
-              :classList="{
-                'border !border-primary-700 text-primary-500 active-option px-2': settings.active.crop.currentVariant === command.arguments?.variant
-              }"
-              :label="command.arguments?.variant === ArVariant.Default ? `Default (${defaultFitLabel})` : command.label"
-              :shortcut="getKeyboardShortcutLabel(command)"
-              :secondaryShortcut="getSecondaryKeyboardShortcutLabel(command)"
-              @click="updateCurrentArVariant(command)"
-            ></ShortcutButton>
+      <div class="w-full">
+        <div class="w-full grid grid-cols-7 gap-2">
+          <template v-for="(command, index) of settings?.active.commands.crop.sort((a, b) => (a.arguments.ratio ?? 0) - (b.arguments.ratio ?? 0))" :key="index">
+            <template v-if="command.arguments?.type === AspectRatioType.Fixed && command.arguments?.variant === undefined">
+              <ShortcutButton
+                :classList="{
+                  'border !border-transparent-700 text-primary-500 !bg-transparent active-option': currentCropCommand === `${command.arguments.type}-${command.arguments.ratio ?? 'x'}`
+                }"
+                :label="command.label"
+                :shortcut="getKeyboardShortcutLabel(command)"
+                :secondaryShortcut="getSecondaryKeyboardShortcutLabel(command)"
+                @click="execCrop(command)"
+              ></ShortcutButton>
+            </template>
           </template>
-        </template>
-
-      </div>
-    </div>
-
-    <div class="flex flex-row gap-8 mt-4 mb-1 items-center">
-      <div class="text-white font-mono text-semibold">Free-form zoom</div>
-      <div class="flex flex-row gap-2">
-        <div
-          v-for="(command, index) of settings?.active.commands.zoom.filter(x => x.action === 'change-zoom').sort((a, b) => a.arguments.zoom - b.arguments.zoom)"
-          :key="index"
-          class="bg-black border border-stone-700 px-4 py-1 cursor-pointer select-none"
-          @click="execAction(command)"
-        >
-          {{ command.label }}<span v-if="getKeyboardShortcutLabel(command)" class="opacity-50"> ({{ getKeyboardShortcutLabel(command) }})</span>
         </div>
       </div>
-      <div class="flex flex-row gap-2">
-        <div
-          v-for="(command, index) of settings?.active.commands.zoom.filter(x => x.action === 'set-zoom').sort((a, b) => a.arguments.zoom - b.arguments.zoom)"
-          :key="index"
-          class="bg-black border border-stone-700 px-4 py-1 cursor-pointer select-none"
-          @click="execAction(command)"
-        >
-          {{ command.label }}<span v-if="getKeyboardShortcutLabel(command)" class="opacity-50"> ({{ getKeyboardShortcutLabel(command) }})</span>
+
+      <div class="w-full">
+        <div class="w-full flex flex-row gap-2 flex-wrap mt-3 items-center">
+          <div class="text-white font-mono text-semibold">Content fit:</div>
+          <template v-for="(command, index) of settings?.active.commands.videoFit ?? []">
+            <template v-if="command.action === 'set-ar-variant'">
+              <div
+                :key="index"
+                class="bg-black border border-stone-800 px-4 py-1 hover:border-primary-700 hover:text-primary-500 cursor-pointer select-none h-[2.2em]"
+                :class="{
+                  'border !border-primary-700 text-primary-500 active-option px-2': settings.active.crop.currentVariant === command.arguments?.variant
+                }"
+                @click="updateCurrentArVariant(command)"
+              >
+                {{ command.arguments?.variant === ArVariant.Default ? `Default (${defaultFitLabel})` : command.label }}<span v-if="getKeyboardShortcutLabel(command)" class="opacity-50"> ({{ getKeyboardShortcutLabel(command) }})</span>
+              </div>
+            </template>
+          </template>
+
         </div>
       </div>
     </div>
-    <div class="flex flex-row">
 
-      <!-- SLIDERS BEFORE X/Y LOCK -->
-      <div class="grow flex flex-col gap-[0.125em]">
-        <div class="flex flex-row w-full items-center">
-          <div class="w-[4em] opacity-75 text-right  leading-none">Width:</div>
-          <div class="w-[4.5em] pr-4 text-right  leading-none">{{getZoomForDisplay('x')}}</div>
-          <div class="grow leading-none pt-[0.25em]">
-            <input id="_input_zoom_slider"
-                class="w-full"
-                type="range"
-                step="any"
-                min="-1"
-                max="4"
-                :value="zoom.x"
-                @input="changeZoom($event.target.value, 'x')"
-                @pointerdown="zoomUpdatesDisabled = true"
-                @pointerup="zoomUpdatesDisabled = false"
-                @pointercancel="zoomUpdatesDisabled = false"
-                @pointerleave="zoomUpdatesDisabled = false"
-            />
+    <div class="w-full border border-1 border-stone-800 p-4 pt-8 mt-6 relative">
+      <div class="absolute top-0 left-0 flex flex-row gap-8 items-center w-full -mt-4">
+        <div class="text-white font-mono text-semibold bg-stone-950">Free-form zoom</div>
+        <div class="flex flex-row gap-2">
+          <div
+            v-for="(command, index) of settings?.active.commands.zoom.filter(x => x.action === 'change-zoom').sort((a, b) => a.arguments.zoom - b.arguments.zoom)"
+            :key="index"
+            class="bg-stone-950 border border-stone-700 hover:border-primary-700 hover:text-primary-500 px-4 py-1 cursor-pointer select-none"
+            @click="execAction(command)"
+          >
+            {{ command.label }}<span v-if="getKeyboardShortcutLabel(command)" class="opacity-50"> ({{ getKeyboardShortcutLabel(command) }})</span>
           </div>
         </div>
-        <div class="flex flex-row w-full items-center">
-          <div class="w-[4em] opacity-75  text-right  leading-none">Height:</div>
-          <div class="w-[4.5em] pr-4 text-right  leading-none">{{getZoomForDisplay('y')}}</div>
-          <div class="grow leading-none pt-[0.5em]">
-            <input id="_input_zoom_slider_2"
-                class="w-full"
-                type="range"
-                step="any"
-                min="-1"
-                max="4"
-                :value="zoom.y"
-                @input="changeZoom($event.target.value, 'y')"
-                @pointerdown="zoomUpdatesDisabled = true"
-                @pointerup="zoomUpdatesDisabled = false"
-                @pointercancel="zoomUpdatesDisabled = false"
-                @pointerleave="zoomUpdatesDisabled = false"
-            />
+        <div class="flex flex-row gap-2">
+          <div
+            v-for="(command, index) of settings?.active.commands.zoom.filter(x => x.action === 'set-zoom').sort((a, b) => a.arguments.zoom - b.arguments.zoom)"
+            :key="index"
+            class="bg-stone-950 border border-stone-700 hover:border-primary-700 hover:text-primary-500 px-4 py-1 cursor-pointer select-none"
+            @click="execAction(command)"
+          >
+            {{ command.label }}<span v-if="getKeyboardShortcutLabel(command)" class="opacity-50"> ({{ getKeyboardShortcutLabel(command) }})</span>
           </div>
         </div>
       </div>
+      <div class="flex flex-row">
 
-      <!-- X/Y LOCK -->
-      <div class="h-full flex flex-col justify-center ml-2">
-        <div
-          class="h-[2.75em] mt-[0.125em] border-2 border-stone-500 border-l-transparent w-[0.5em]"
-          :class="{'xy-lock-bar-break': !zoomOptions.lockAr}"
-        ></div>
-      </div>
-
-      <div class="h-full flex flex-col justify-center p-2">
-        <div
-          class="cursor-pointer border-1 border-stone-800 p-2 hover:bg-stone-700 hover:text-white"
-          @click="zoomOptions.lockAr = !zoomOptions.lockAr"
-        >
-          <mdicon v-if="zoomOptions.lockAr" name="link-variant" :size="16"></mdicon>
-          <mdicon v-if="!zoomOptions.lockAr" name="link-variant-off" :size="16"></mdicon>
+        <!-- SLIDERS BEFORE X/Y LOCK -->
+        <div class="grow flex flex-col gap-[0.125em]">
+          <div class="flex flex-row w-full items-center">
+            <div class="w-[4em] opacity-75 text-right  leading-none">Width:</div>
+            <div class="w-[4.5em] pr-4 text-right  leading-none">{{getZoomForDisplay('x')}}</div>
+            <div class="grow leading-none pt-[0.25em]">
+              <input id="_input_zoom_slider"
+                  class="w-full"
+                  type="range"
+                  step="any"
+                  min="-1"
+                  max="4"
+                  :value="zoom.x"
+                  @input="changeZoom($event.target.value, 'x')"
+                  @pointerdown="zoomUpdatesDisabled = true"
+                  @pointerup="zoomUpdatesDisabled = false"
+                  @pointercancel="zoomUpdatesDisabled = false"
+                  @pointerleave="zoomUpdatesDisabled = false"
+              />
+            </div>
+          </div>
+          <div class="flex flex-row w-full items-center">
+            <div class="w-[4em] opacity-75  text-right  leading-none">Height:</div>
+            <div class="w-[4.5em] pr-4 text-right  leading-none">{{getZoomForDisplay('y')}}</div>
+            <div class="grow leading-none pt-[0.5em]">
+              <input id="_input_zoom_slider_2"
+                  class="w-full"
+                  type="range"
+                  step="any"
+                  min="-1"
+                  max="4"
+                  :value="zoom.y"
+                  @input="changeZoom($event.target.value, 'y')"
+                  @pointerdown="zoomUpdatesDisabled = true"
+                  @pointerup="zoomUpdatesDisabled = false"
+                  @pointercancel="zoomUpdatesDisabled = false"
+                  @pointerleave="zoomUpdatesDisabled = false"
+              />
+            </div>
+          </div>
         </div>
-      </div>
 
-       <div class="h-full flex flex-col justify-center p-2">
-        <div
-          class="cursor-pointer border-1 border-stone-800 p-2 hover:bg-stone-700 hover:text-white"
-          @click="resetZoom()"
-        >
-          <mdicon name="restore" :size="16"></mdicon>
+        <!-- X/Y LOCK -->
+        <div class="h-full flex flex-col justify-center ml-2">
+          <div
+            class="h-[2.75em] mt-[0.125em] border-2 border-stone-500 border-l-transparent w-[0.5em]"
+            :class="{'xy-lock-bar-break': !zoomOptions.lockAr}"
+          ></div>
         </div>
-      </div>
 
+        <div class="h-full flex flex-col justify-center p-2">
+          <div
+            class="cursor-pointer border-1 border-stone-800 p-2 hover:bg-stone-700 hover:text-white"
+            @click="zoomOptions.lockAr = !zoomOptions.lockAr"
+          >
+            <mdicon v-if="zoomOptions.lockAr" name="link-variant" :size="16"></mdicon>
+            <mdicon v-if="!zoomOptions.lockAr" name="link-variant-off" :size="16"></mdicon>
+          </div>
+        </div>
+
+        <div class="h-full flex flex-col justify-center p-2">
+          <div
+            class="cursor-pointer border-1 border-stone-800 p-2 hover:bg-stone-700 hover:text-white"
+            @click="resetZoom()"
+          >
+            <mdicon name="restore" :size="16"></mdicon>
+          </div>
+        </div>
+
+      </div>
     </div>
 
     <h3>Stretch</h3>

@@ -727,7 +727,7 @@ export function generateCommands() {
     }
   }, {
     action: 'set-ar',
-    label: 'Initial',
+    label: 'Fit video (initial)',
     arguments: {
       type: AspectRatioType.Reset
     },
@@ -760,7 +760,7 @@ export function generateCommands() {
     }
   },{
     action: 'set-ar',
-    label: 'Cover',
+    label: 'Fill frame',
     comment: 'Ensures video covers the player element',
     arguments: {
       type: AspectRatioType.Cover

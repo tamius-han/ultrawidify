@@ -1007,6 +1007,20 @@ const ExtensionConfPatch = Object.freeze([
         console.error('Error while migrating extension configuration:', e);
       }
     }
+  }, {
+    forVersion: '7.2.3.5',
+    updateFn: (userOptions, defaultOptions, logger) => {
+      for (const cmd of userOptions.commands?.crop ?? [] as CommandInterface[]) {
+        if (cmd.arguments.type === AspectRatioType.Reset && cmd.label === 'Initial') {
+          cmd.label = 'Fit video (initial)';
+        }
+        if (cmd.arguments.type === AspectRatioType.Cover && cmd.label === 'Cover') {
+          cmd.label = 'Fill frame';
+        }
+      }
+
+
+    }
   }
 ]);
 
