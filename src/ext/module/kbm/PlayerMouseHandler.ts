@@ -1,4 +1,8 @@
 import { computeMouseModifiers } from '../../../common/utils/computeMouseModifiers';
+import { EventBusCommand } from '@src/common/interfaces/EventBusMessage.interface';
+import EventBus from '../EventBus';
+import { ComponentLogger } from '../logging/ComponentLogger';
+import { LogAggregator } from '../logging/LogAggregator';
 import Settings from '../settings/Settings';
 import { SiteSettings } from '../settings/SiteSettings';
 import KbmBase from './KbmBase';

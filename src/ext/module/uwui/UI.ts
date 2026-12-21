@@ -1,4 +1,5 @@
 import { ClientMenu } from './ClientMenu';
+import { AlignmentOverlay } from './AlignmentOverlay';
 import EventBus from '../EventBus';
 import PlayerData from '../video-data/PlayerData';
 import { SiteSettings } from '../settings/SiteSettings';
@@ -40,6 +41,7 @@ class UI {
   private siteSettings: SiteSettings;
 
   private extensionMenu: ClientMenu;
+  private alignmentOverlay?: AlignmentOverlay;
   private logger: ComponentLogger;
 
   private forwardedCommandIds: string[] = new Array(64);
@@ -117,6 +119,7 @@ class UI {
       this.logger = new ComponentLogger(this.settings.logAggregator, 'UI');
     }
     this.createExtensionMenu();
+    this.createAlignmentOverlay();
     this.eventBus.subscribeMulti({
       'uw-config-broadcast': {
         function: (message) => {
@@ -675,6 +678,12 @@ class UI {
     });
   }
 
+  createAlignmentOverlay() {
+    this.alignmentOverlay?.destroy();
+    this.alignmentOverlay = new AlignmentOverlay(this.settings);
+    this.alignmentOverlay.mount(this.uiConfig.parentElement);
+  }
+
   async enable() {
     // if root element is not present, we need to init the UI.
     // if (!this.rootDiv) {
@@ -704,6 +713,8 @@ class UI {
     if (this.extensionMenu) {
       this.extensionMenu.destroy();
     }
+    this.alignmentOverlay?.destroy();
+    this.alignmentOverlay = undefined;
     this.destroyMessaging();
   }
 

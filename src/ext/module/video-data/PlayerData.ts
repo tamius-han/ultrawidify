@@ -330,8 +330,8 @@ class PlayerData {
     const uiSettings = this.videoData.settings.active.ui.inPlayer;
     if (
       !this.siteSettings.canRunExtension(this.environment)
-      || (!this.siteSettings.canRunUI(this.environment) && !uiSettings.activateWithCtrl)
-      || (uiSettings.activation === 'none' && !uiSettings.activateWithCtrl)
+      || (!this.siteSettings.canRunUI(this.environment) && !uiSettings.computedActivateWithKey)
+      || (uiSettings.activation === 'none' && !uiSettings.computedActivateWithKey)
       // || !playerDimensions
       // || typeof playerDimensions.width !== 'number'
       // || typeof playerDimensions.height !== 'number'
